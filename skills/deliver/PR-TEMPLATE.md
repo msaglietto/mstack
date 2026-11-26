@@ -21,24 +21,36 @@ Then the body:
 
 ## Verification
 
-- Success check: <the claim, and where it is checked>
-- Command: <the exact command or steps>
+- Success check: <claim and where it is checked>
+- Type: <adds or fixes behaviour | keeps behaviour>
+- Command: <exact command>
 - Before: <result on the base>
 - After: <result on this branch>
 - Verdict: <VERIFIED | NOT VERIFIED | INCONCLUSIVE>
-- Checked by: <who ran the independent check, and on which model>
+- Checked by: <checker and model, or "same-model subagent">
+- Lowered bars: <list, or "none">
 - Not verified: <what stayed unproven, or "nothing">
-- Project skill: <the verify-<app> skill used, or "no project verify skill">
+- Project skill: <verify-<app>, or "no project verify skill">
 
 ## Crosscheck
 
-- Reviewers: <who ran, with provider or model>
-- Rounds: <number>
-- Verdict per round: <reviewer: APPROVE or CHANGES, per round>
-- Open items: <ledger ids still open or follow-up, or "none">
+- Reviewers: <who ran, with provider and model; the author's model; missing providers, or "none missing"; say "own model only" if so>
+- Rounds: <number used of budget>
+
+| Reviewer (provider, model) | Round 1 | Round 2 |
+|---|---|---|
+| <provider, model> | <VERDICT score, e.g. APPROVE 9, CHANGES 6, or no score> | <same> |
+
+Add one column per round used.
+
+- Open items: <ids with state and one-line reason, or "none">
+- Follow-ups: <declined ids with reason, or "none">
 ```
 
 Rules:
+- Copy the `## Verification` block from the `verify-changes` output. That skill is the single source for its format.
+- Copy the `## Crosscheck` block from the `crosscheck` output. That skill is the single source for its format.
+- If a check is red on the base and you rely on the base-red exception, put one line at the top of the body: `Red on base: <check>, not made worse by this PR`.
 - Do not add lines about AI, a model, or "generated with" tools. The Verification and Crosscheck fields name reviewers because they are facts about the checks. Nothing else names a model.
 - Declined review items go in the body as follow-ups.
 - If a crosscheck dispute is open, add a `## Disputed` section with both sides.

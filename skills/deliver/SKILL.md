@@ -21,13 +21,15 @@ If the first word of the arguments is `ready`, use ready mode. The rest is the t
 
 Keep the log at `~/.local/state/mstack/runs/<repo>/<slug>/log.md`. Make `<slug>` a short name for the task, in lowercase with dashes. This folder is outside the repo, so nothing from it can be committed.
 
-The log holds:
-- the task and the success check
-- the plan
-- every decision you made without asking, with the reason
-- links to evidence
-- the crosscheck ledger
-- the current step
+The log starts with one line near the top: `Current step: <n or reported>`. Update that line in place. Never add a second "Current step" heading or line.
+
+Below it, each of these is one heading. Append to the heading, do not add a new one:
+- Task
+- Success check
+- Plan
+- Decisions: every decision you made without asking, with the reason
+- Evidence: links to evidence
+- Crosscheck ledger
 
 Update it after each step. On resume (after a restart or after context compaction), read the log first, then continue at the current step. Do not start over.
 
@@ -98,12 +100,21 @@ All of these must be true on the latest commit:
 1. The proof covers every change in the diff, including review fixes and real conflict fixes.
 2. The `verify-changes` verdict is `VERIFIED`.
 3. Crosscheck has no open `blocker` or `should`, and at least one reviewer ran on a different model.
-4. Required checks are green.
+4. Required checks are green. Other checks are green too, with one exception (see Checks that are red on the base).
 5. Review bots have finished. Each finding is fixed or dismissed with a written reason.
 6. No human review is requesting changes.
 7. The branch is up to date with the default branch, and GitHub reports it as mergeable. Run `git fetch` right before merging.
 
 Merge with the method the repo already uses. Never use `--admin` or any other bypass.
+
+**Checks that are red on the base.** A check that is also red on the base branch does not block item 4 only if all three are true:
+- (a) It is not a required check.
+- (b) This PR does not make it worse: the same or fewer failures, and none in changed files. Show this by running the check on the base and on the branch.
+- (c) The PR body says so in one line at the top.
+
+A required check must be green. No exception. If the PR makes the check worse, it blocks.
+
+**Merging into production.** Merging counts as touching production when a merge into the base branch triggers a production deploy. Check the CI/CD workflows, such as `.github/workflows/*`, for deploys on push to the base branch. If one exists, `/deliver` does not merge. It stops at ready, in both modes, with the verdict `Ready to merge` and the note `needs your decision: merge deploys to production (<workflow file>)`.
 
 **Item 3 cannot pass by waiting** in two cases: the crosscheck was same-model only, or a dispute is recorded. Waiting does not change either one. So if item 3 is the only item that cannot pass, and it fails for one of these two reasons:
 - Keep watching only until the other items pass.
@@ -114,6 +125,7 @@ This applies in both modes. `/deliver` does not merge in this case.
 
 Ready-mode verdicts:
 - `Ready to merge`: all 7 items pass. Also use it when only item 3 fails for the two reasons above, and the other items pass. Add the note `needs your decision: <same-model review | disputed finding Cn>`.
+  - Also use it when all 7 items pass but the merge deploys to production. Add the note `needs your decision: merge deploys to production (<workflow file>)`.
 - `Waiting for required approval`: items 1 to 5 and 7 pass, and the repo needs a human approval you do not have.
 - `Blocked`: any other failure. Say which item.
 
@@ -124,10 +136,10 @@ Allowed without asking:
 - commit and push to the PR's own branch, including `--force-with-lease` after a rebase
 - run any test, dev server, browser, or simulator needed for proof
 - open the PR
-- merge (`/deliver` only, and only when the gate passes)
+- merge (`/deliver` only, only when the gate passes, and only when the merge does not deploy to production)
 
 Never:
-- touch production
+- touch production (a merge that triggers a production deploy counts, see Merge gate)
 - delete data
 - change things outside the repo
 - force-push any other branch

@@ -76,22 +76,22 @@ If the project has a `verify-<app>` skill, use it to launch and drive the app, a
 
 ## crosscheck
 
-- **Reviewers:** use whatever is available, in this order:
-  1. T3 `delegate_task` to other providers
+- **Reviewers:** a panel of 3: one strong model from each of 3 providers, at high reasoning effort. One is the author's own provider, run as a fresh reviewer with no context from the author's session. The other two are other providers. Reach the other providers in this order:
+  1. T3 `delegate_task`
   2. my `delegate-*` CLIs (Grok, OpenCode, Jcode)
-  3. a fresh same-model subagent
 
-  Aim for 2 or 3 reviewers from different providers. The PR records which reviewers actually ran.
+  The own-provider reviewer is a native fresh subagent. This is the normal way, not only a fallback. If fewer than 3 providers are reachable, run with what is reachable and record the missing providers. Never swap one provider for another silently. The PR records which reviewers ran and the author's model.
 - **Brief (read-only):** repo, base SHA, the exact `git diff <base>` command, intent, out of scope, success check and check results. Reviewers must not edit, commit, push, comment, or start subagents.
 - **Severity:**
   - `blocker`: the intended case is wrong.
   - `should`: a real bug that users will hit, within the intent.
   - `nit`: everything else. Another code path, a rare case, or a small cost counts as a nit, whatever label the reviewer gave it.
   - **Evidence rule:** a `blocker` or `should` needs proof, either a command or test that shows the bug, or an exact trace through the code (file:line, input, wrong output). Without proof, it counts as a nit.
+- **Scores:** each reviewer adds `SCORE: <0-10>` after its verdict (10 = ready to merge as is, 7 = small fixes, 4 = real problems, 0 = wrong approach). Scores are reported only. They never decide when to stop or whether to merge. A missing score is written as "no score", never guessed.
 - **Ledger:** each finding gets a stable id (`C1`, `C2`, ...) and a state: open, fixed, declined (with a reason), or follow-up.
 - **Rounds:** one full review pass is one round. Check each result against the code as it arrives. Stop early when a round returns only nits.
 - **Scope:** if review made the diff bigger, cut first. Prefer deleting or narrowing code over adding a new helper, lock or cache. Do not agree just to end the loop. Declined items become follow-ups in the PR.
-- **Output:** a `## Crosscheck` section with the rounds, the reviewers, each reviewer's verdict per round, and the open ledger items.
+- **Output:** a `## Crosscheck` section with the reviewers (and the author's model), the rounds, a table of each reviewer's verdict and score per round, and the open ledger items.
 
 ## pr-wait
 
@@ -117,17 +117,21 @@ All of these must be true on the latest commit:
 1. The proof covers every change in the diff, including review fixes and real conflict fixes.
 2. The `verify-changes` verdict is `VERIFIED`.
 3. Crosscheck has no open `blocker` or `should`, and at least one reviewer was on a different model.
-4. Required checks are green.
+4. Required checks are green. Other checks are green too, with one exception (see below).
 5. Review bots have finished, and each finding is fixed or dismissed with a written reason.
 6. No human review is requesting changes.
 7. The branch is up to date with the default branch, and GitHub reports it as mergeable. Run `git fetch` right before merging.
 
 Merge with the method the repo already uses. Never use `--admin` or other bypasses.
 
+**Checks that are red on the base.** A check that is also red on the base does not block item 4 only if: (a) it is not a required check, (b) the PR does not make it worse (same or fewer failures, none in changed files), shown by running it on the base and the branch, and (c) the PR body says so in one line at the top. A required check must be green, no exception. If the PR makes it worse, it blocks.
+
+**Merging into production.** A merge counts as touching production when merging into the base triggers a production deploy (check `.github/workflows/*` and similar for deploys on push to the base). Then `/deliver` does not merge. It stops at ready with the verdict `Ready to merge` and the note `needs your decision: merge deploys to production (<workflow file>)`.
+
 **Item 3 cannot pass by waiting** when the crosscheck was same-model only, or when a dispute is recorded. If item 3 is the only item that cannot pass, and it fails for one of these two reasons, keep watching only until the other items pass. Then stop at ready: do not merge, and do not wait for the 2-hour limit. Say why in the report. This applies in both modes.
 
 Ready-mode verdicts:
-- `Ready to merge`: all 7 items pass. Also used when only item 3 fails for the two reasons above, with the note `needs your decision: <same-model review | disputed finding Cn>`.
+- `Ready to merge`: all 7 items pass. Also used when only item 3 fails for the two reasons above, with the note `needs your decision: <same-model review | disputed finding Cn>`. Also used when the merge deploys to production, with the note `needs your decision: merge deploys to production (<workflow file>)`.
 - `Waiting for required approval`: items 1 to 5 and 7 pass, and the repo needs a human approval the agent does not have.
 - `Blocked`: any other failure, with the failing item named.
 
@@ -138,10 +142,10 @@ Ready-mode verdicts:
 - commit and push to the PR's own branch, including `--force-with-lease` after a rebase
 - run any test, dev server, browser or simulator needed for proof
 - open the PR
-- merge (`/deliver` only, and only when the gate passes)
+- merge (`/deliver` only, only when the gate passes, and only when the merge does not deploy to production)
 
 **Never:**
-- touch production
+- touch production (a merge that triggers a production deploy counts)
 - delete data
 - change things outside the repo
 - force-push any other branch
@@ -151,7 +155,7 @@ Ready-mode verdicts:
 
 ## Run log
 
-`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` holds the task, success check, plan, decisions, evidence links, the crosscheck ledger and the current step. It lets a run resume after context compaction or a restart. It is the source for the final report.
+`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` starts with one `Current step: <n or reported>` line, updated in place, never a new heading. Below it, the task, success check, plan, decisions, evidence links and the crosscheck ledger are each one heading, appended to. It lets a run resume after context compaction or a restart. It is the source for the final report.
 
 ## Repo layout (this slice)
 
@@ -175,7 +179,9 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 ## Decisions
 
 - Crosscheck runs **before** the PR opens, so the PR has no review churn and bots run on code that has already been reviewed. (confirmed)
-- If no other provider is reachable, crosscheck runs with a fresh same-model reviewer and says so in the PR. `/deliver` then **stops at ready instead of merging**, because a review by the same model is weaker. (confirmed)
+- If no other provider is reachable, crosscheck runs with only the author's own model (a fresh reviewer) and says so in the PR. `/deliver` then **stops at ready instead of merging**, because a review by the same model is weaker. (confirmed)
+- The crosscheck panel is 3 providers, including the author's own. (decided by the owner)
+- Reviewer scores (0-10) are reported only. They never decide stopping or merging. (decided by the owner)
 - Harness: just for me, no per-harness adapters. `link.sh` covers Claude Code and `~/.agents/skills`. (confirmed)
 - `pr-wait` is written from scratch, using tstack's interface as the model. It has `green` and `any-change` only. (built)
 
@@ -189,6 +195,13 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 - Disputes: each side replies twice.
 - The PR template has the sections Problem, Change, Verification, Crosscheck, and an optional Disputed section.
 - The PR template names reviewer models, only inside the Verification and Crosscheck fields (see Open questions).
+
+## Learned from first run
+
+- A merge that triggers a production deploy counts as touching production. `/deliver` stops at ready with `needs your decision: merge deploys to production (<workflow file>)`.
+- The PR template's `## Verification` block is copied from `verify-changes`, which is the single source. It now has the `Type` and `Lowered bars` lines.
+- A check that is red on the base blocks only if it is required or the PR makes it worse. Otherwise the PR body says so in one line at the top.
+- The run log has one `Current step` line near the top, updated in place. Other sections are one heading each and are appended to.
 
 ## Open questions
 

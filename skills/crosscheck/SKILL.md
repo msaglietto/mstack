@@ -7,14 +7,21 @@ You get reviewers on other models to read a diff. You check each finding against
 
 ## Reviewers
 
-Use what is available, in this order:
-1. T3 `delegate_task`, sent to other providers.
+The target panel is 3 reviewers. Each is one strong model from a different provider, at high reasoning effort.
+- One is the author's own provider (for example Anthropic, when the author is Claude). Run it as a fresh reviewer that has no context from the author's session.
+- The other two are other providers.
+
+Reach the other providers in this order:
+1. T3 `delegate_task`.
 2. The user's `delegate-*` CLIs: the `delegate-grok`, `delegate-opencode`, and `delegate-jcode` skills.
-3. A fresh subagent on the same model.
 
-Aim for 2 or 3 reviewers from different providers. Record who actually ran.
+Get the own-provider reviewer with a native fresh subagent. This is the normal way, not only a fallback.
 
-If only the same model is available, say so in the output. The `deliver` skill will not merge on a same-model review.
+If fewer than 3 providers are reachable, run with the ones you can reach. Record which providers were missing. Do not put one provider in place of another without saying so.
+
+Record the author's model in the output, so "different model" can be checked.
+
+If only the author's own model ran, say so in the output. The `deliver` skill will not merge on that review.
 
 ## Reviewer brief
 
@@ -36,12 +43,17 @@ You must not edit files, commit, push, comment on the PR, or start subagents.
 
 Reply in this format:
 VERDICT: APPROVE or VERDICT: CHANGES
+SCORE: <0-10>
 Then one entry per finding:
 - severity: blocker | should | nit
 - where: file:line
 - evidence: a command or test that shows the bug, or a trace (file:line, input, wrong output)
 - fix: one short line
 ```
+
+Score scale: 10 = ready to merge as is, 7 = small fixes, 4 = real problems, 0 = wrong approach.
+
+Scores are reported only. They never decide when to stop or whether to merge; verdicts, the severity rules, and the evidence rule decide. If a reviewer gives no score, write "no score". Never guess one.
 
 ## Severity
 
@@ -88,9 +100,15 @@ Done when every finding has a state. Write this section:
 ```
 ## Crosscheck
 
-- Reviewers: <who ran, with provider or model; say "same-model only" if so>
+- Reviewers: <who ran, with provider and model; the author's model; missing providers, or "none missing"; say "own model only" if so>
 - Rounds: <number used of budget>
-- Verdict per round: <reviewer: APPROVE or CHANGES, for each round>
+
+| Reviewer (provider, model) | Round 1 | Round 2 |
+|---|---|---|
+| <provider, model> | <VERDICT score, e.g. APPROVE 9, CHANGES 6, or no score> | <same> |
+
+Add one column per round used.
+
 - Open items: <ids with state and one-line reason, or "none">
 - Follow-ups: <declined ids with reason, or "none">
 ```
