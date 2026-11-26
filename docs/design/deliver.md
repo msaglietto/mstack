@@ -1,6 +1,6 @@
 # Design: deliver
 
-Status: built (first slice); not yet used end to end.
+Status: built (first slice). Used end to end once (candelight PR #3), which stopped at ready because the merge deploys to production. The 3-provider crosscheck panel and the `pr-wait` reading of required checks have not been tried in a real run yet.
 
 Where this document and the skills differ, the skills win.
 
@@ -184,6 +184,7 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 - Reviewer scores (0-10) are reported only. They never decide stopping or merging. (decided by the owner)
 - Harness: just for me, no per-harness adapters. `link.sh` covers Claude Code and `~/.agents/skills`. (confirmed)
 - `pr-wait` is written from scratch, using tstack's interface as the model. It has `green` and `any-change` only. (built)
+- PR template keeps reviewer model names in the Verification and Crosscheck fields (decided by the owner).
 
 ## Filled in during build
 
@@ -194,7 +195,7 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 - Later crosscheck rounds get the new diff plus the ledger.
 - Disputes: each side replies twice.
 - The PR template has the sections Problem, Change, Verification, Crosscheck, and an optional Disputed section.
-- The PR template names reviewer models, only inside the Verification and Crosscheck fields (see Open questions).
+- The PR template names reviewer models, only inside the Verification and Crosscheck fields (kept, see Decisions).
 
 ## Learned from first run
 
@@ -205,7 +206,7 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 
 ## Open questions
 
-- The PR template names reviewer models. This may conflict with the rule of no AI attribution in PR descriptions. Default: keep the names, because they are facts about the checks.
+None right now.
 
 ## Credits
 
