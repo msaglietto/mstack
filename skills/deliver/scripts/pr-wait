@@ -1,0 +1,364 @@
+#!/usr/bin/env python3
+"""Watch one GitHub PR and print one line per real event on stdout.
+
+Uses only the Python standard library and the `gh` CLI. Progress and
+non-fatal errors go to stderr. Exit codes: 0 condition met or merged,
+1 needs action, 2 bad input / unknown PR / another watcher running.
+"""
+import argparse
+import fcntl
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+STALE_SECONDS = 6 * 3600
+# CI and deploy bots whose comments are noise. Review bots are NOT listed.
+SKIP_BOTS = {"github-actions", "vercel", "netlify", "codecov", "render",
+             "cloudflare-workers-and-pages", "railway-app", "heroku"}
+CHECK_PASS = {"SUCCESS", "NEUTRAL", "SKIPPED"}
+CHECK_FAIL = {"FAILURE", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED",
+              "STARTUP_FAILURE", "STALE", "ERROR"}
+PERMANENT = re.compile(r"Could not resolve|HTTP 40[1345]|Not Found|rate limit", re.I)
+
+
+def warn(msg):
+    print(msg, file=sys.stderr, flush=True)
+
+
+def emit(pr, text):
+    print(f"#{pr} {text}", flush=True)
+
+
+class GhError(Exception):
+    def __init__(self, msg):
+        super().__init__(msg)
+        self.rate_limited = bool(re.search(r"rate limit", msg, re.I))
+        self.not_found = bool(re.search(r"Could not resolve to a PullRequest", msg))
+
+
+def gh(*args, retries=3):
+    """Run gh; retry transient failures with backoff; fail fast on permanent ones."""
+    base = float(os.environ.get("PR_WAIT_BACKOFF", "2"))
+    for attempt in range(retries + 1):
+        proc = subprocess.run(["gh", *args], capture_output=True, text=True)
+        if proc.returncode == 0:
+            return proc.stdout
+        msg = (proc.stderr or proc.stdout).strip()
+        if PERMANENT.search(msg) or attempt == retries:
+            raise GhError(msg)
+        warn(f"gh failed ({msg.splitlines()[0] if msg else '?'}); retry {attempt + 1}")
+        time.sleep(base * 2 ** attempt)
+
+
+def gh_json(*args):
+    return json.loads(gh(*args))
+
+
+def api_list(path):
+    pages = gh_json("api", "--paginate", "--slurp", path)
+    return [item for page in pages for item in page]
+
+
+def short(sha):
+    return sha[:7]
+
+
+def is_ignored(login, ignore):
+    name = (login or "").lower()
+    name = name.removeprefix("app/").removesuffix("[bot]")
+    return name in SKIP_BOTS or login in ignore
+
+
+def check_state(status, conclusion):
+    if (status or "").upper() != "COMPLETED":
+        return "pending"
+    c = (conclusion or "").upper()
+    return "pass" if c in CHECK_PASS else "fail" if c in CHECK_FAIL else "pending"
+
+
+def status_state(state):
+    return {"SUCCESS": "pass", "FAILURE": "fail", "ERROR": "fail"}.get((state or "").upper(), "pending")
+
+
+def die(msg):
+    warn(f"pr-wait: {msg}")
+    sys.exit(2)
+
+
+def snippet(text, n=80):
+    text = " ".join((text or "").split())
+    return text if len(text) <= n else text[: n - 1] + "…"
+
+
+class Watcher:
+    def __init__(self, repo, pr, until, interval):
+        self.repo, self.pr, self.until, self.interval = repo, pr, until, interval
+        self.me = None
+        self.required_cache = {}
+        self.prev_sig = None
+        key = f"{repo.replace('/', '__')}__{pr}"
+        root = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
+        self.dir = Path(root) / "mstack" / "pr-wait"
+        self.state_path = self.dir / f"{key}.json"
+        self.lock_path = self.dir / f"{key}.lock"
+
+    # ---- state and lock -------------------------------------------------
+    def lock(self):
+        self.dir.mkdir(parents=True, exist_ok=True)
+        self.lock_file = open(self.lock_path, "a+")
+        try:
+            fcntl.flock(self.lock_file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            self.lock_file.seek(0)
+            holder = self.lock_file.read().strip() or "unknown"
+            warn(f"another pr-wait already watches {self.repo}#{self.pr} (pid {holder})")
+            sys.exit(2)
+        self.lock_file.seek(0)
+        self.lock_file.truncate()
+        self.lock_file.write(str(os.getpid()))
+        self.lock_file.flush()
+
+    def load_state(self):
+        try:
+            state = json.loads(self.state_path.read_text())
+            if time.time() - state["ts"] < STALE_SECONDS:
+                return state
+            warn("saved state is older than 6 hours; starting a new baseline")
+        except (OSError, ValueError, KeyError):
+            pass
+        return None
+
+    def save_state(self, state):
+        state["ts"] = time.time()
+        tmp = self.state_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(state))
+        os.replace(tmp, self.state_path)
+
+    # ---- fetching -------------------------------------------------------
+    def fetch(self):
+        try:
+            snap = self.fetch_graphql()
+        except GhError as e:
+            if not e.rate_limited:
+                raise
+            warn("GraphQL rate limited; falling back to REST")
+            snap = self.fetch_rest()
+        return snap
+
+    def fetch_graphql(self):
+        fields = ("state,mergeStateStatus,headRefOid,baseRefName,author,comments,"
+                  "reviews,statusCheckRollup,files")
+        d = gh_json("pr", "view", str(self.pr), "-R", self.repo, "--json", fields)
+        checks = []
+        for c in d.get("statusCheckRollup") or []:
+            if "context" in c:
+                checks.append((c["context"], status_state(c.get("state")), c.get("targetUrl") or ""))
+            else:
+                checks.append((c["name"], check_state(c.get("status"), c.get("conclusion")),
+                               c.get("detailsUrl") or ""))
+        comments = [(f"issue:{c['id']}", "comment", c["author"]["login"], c["body"])
+                    for c in d.get("comments") or []]
+        for r in d.get("reviews") or []:
+            if r["state"] == "PENDING" or (r["state"] == "COMMENTED" and not r["body"].strip()):
+                continue
+            comments.append((f"review:{r['id']}", f"review ({r['state']})",
+                             r["author"]["login"], r["body"]))
+        return dict(state=d["state"], merge_state=d["mergeStateStatus"], sha=d["headRefOid"],
+                    base=d["baseRefName"], author=d["author"]["login"], checks=checks,
+                    files=[f["path"] for f in d.get("files") or []], comments=comments)
+
+    def fetch_rest(self):
+        r, n = self.repo, self.pr
+        pr = gh_json("api", f"repos/{r}/pulls/{n}")
+        sha = pr["head"]["sha"]
+        checks = []
+        for c in gh_json("api", f"repos/{r}/commits/{sha}/check-runs?per_page=100")["check_runs"]:
+            checks.append((c["name"], check_state(c["status"], c["conclusion"]), c.get("html_url") or ""))
+        for s in gh_json("api", f"repos/{r}/commits/{sha}/status")["statuses"]:
+            checks.append((s["context"], status_state(s["state"]), s.get("target_url") or ""))
+        comments = [(f"issue:{c['node_id']}", "comment", c["user"]["login"], c["body"])
+                    for c in api_list(f"repos/{r}/issues/{n}/comments")]
+        for v in api_list(f"repos/{r}/pulls/{n}/reviews"):
+            if v["state"] == "PENDING" or (v["state"] == "COMMENTED" and not (v["body"] or "").strip()):
+                continue
+            comments.append((f"review:{v['node_id']}", f"review ({v['state']})", v["user"]["login"], v["body"]))
+        state = "MERGED" if pr.get("merged") else pr["state"].upper()
+        return dict(state=state, merge_state=(pr.get("mergeable_state") or "").upper(), sha=sha,
+                    base=pr["base"]["ref"], author=pr["user"]["login"], checks=checks,
+                    files=[f["filename"] for f in api_list(f"repos/{r}/pulls/{n}/files")],
+                    comments=comments)
+
+    def optional(self, what, fn):
+        try:
+            return fn()
+        except GhError as e:
+            warn(f"{what} unavailable: {e}")
+            return None
+
+    def required_checks(self, base):
+        if base not in self.required_cache:
+            names = set()
+            prot = self.optional("branch protection", lambda: gh_json(
+                "api", f"repos/{self.repo}/branches/{base}/protection/required_status_checks"))
+            if prot:
+                names.update(prot.get("contexts") or [])
+                names.update(c["context"] for c in prot.get("checks") or [])
+            rules = self.optional("rulesets", lambda: gh_json("api", f"repos/{self.repo}/rules/branches/{base}"))
+            for rule in rules or []:
+                if rule.get("type") == "required_status_checks":
+                    names.update(c["context"] for c in rule["parameters"]["required_status_checks"])
+            self.required_cache[base] = names
+        return self.required_cache[base]
+
+    # ---- one poll -------------------------------------------------------
+    def thread_comments(self):
+        items = self.optional("review comments", lambda: api_list(f"repos/{self.repo}/pulls/{self.pr}/comments"))
+        if items is None:
+            return None
+        return [(f"thread:{c['node_id']}", "review comment", c["user"]["login"], c["body"]) for c in items]
+
+    def new_comments(self, snap, state, baseline):
+        threads = self.thread_comments()
+        found = snap["comments"] + (threads or [])
+        ignore = {snap["author"], self.me}
+        seen = set(state["seen"])
+        events = []
+        for key, kind, login, body in found:
+            if key in seen:
+                continue
+            seen.add(key)
+            if not baseline and not is_ignored(login, ignore):
+                events.append(f"{kind} from {login}: {snippet(body)}")
+        state["seen"] = sorted(seen)
+        return events
+
+    def base_moved(self, snap, state, baseline):
+        sha = self.optional("base branch", lambda: gh_json(
+            "api", f"repos/{self.repo}/branches/{snap['base']}")["commit"]["sha"])
+        old = state.get("base_sha")
+        if sha is None or sha == old:
+            return []
+        state["base_sha"] = sha
+        if baseline or not old:
+            return []
+        cmp = self.optional("base compare", lambda: gh_json("api", f"repos/{self.repo}/compare/{old}...{sha}"))
+        if not cmp:
+            return []
+        touched = sorted({f["filename"] for f in cmp["files"]} & set(snap["files"]))
+        if not touched:
+            return []
+        shown = ", ".join(touched[:5]) + (" ..." if len(touched) > 5 else "")
+        return [f"base {snap['base']} moved: {cmp['ahead_by']} new commits touch {len(touched)} files in this PR ({shown})"]
+
+    def check_events(self, snap):
+        """Return (lines, exit_code). exit_code is 1 on failure, 0 when green, else None."""
+        by_name = {name: (st, url) for name, st, url in snap["checks"]}
+        required = self.required_checks(snap["base"])
+        names = sorted(required) if required else sorted(by_name)
+        relevant = [(n, *by_name.get(n, ("pending", ""))) for n in names]
+        failed = [f"failed: {n} {url}".rstrip() for n, st, url in relevant if st == "fail"]
+        if failed:
+            return failed, 1
+        finished = all(st == "pass" for _, st, _ in relevant)
+        sig = (snap["sha"], tuple((n, st) for n, st, _ in relevant)) if finished else None
+        confirmed = sig is not None and sig == self.prev_sig
+        self.prev_sig = sig
+        if not confirmed:
+            return [], None
+        return [f"checks finished on {short(snap['sha'])}: {len(relevant)} passed",
+                f"green on {short(snap['sha'])}"], 0
+
+    def poll(self, state, baseline):
+        """Return (exit_code or None)."""
+        snap = self.fetch()
+        n = self.pr
+        if snap["state"] == "MERGED":
+            emit(n, "merged")
+            return 0
+        if snap["state"] == "CLOSED":
+            emit(n, "closed without merging")
+            return 1
+        printed = False
+        for text in self.new_comments(snap, state, baseline) + self.base_moved(snap, state, baseline):
+            emit(n, text)
+            printed = True
+        if snap["merge_state"] in ("BEHIND", "DIRTY"):
+            emit(n, "behind base" if snap["merge_state"] == "BEHIND" else "merge conflict with base (DIRTY)")
+            return 1
+        lines, code = self.check_events(snap)
+        for line in lines:
+            emit(n, line)
+        printed = printed or bool(lines)
+        if code is not None:
+            return code
+        if self.until == "any-change" and printed:
+            return 0
+        return None
+
+    def run(self):
+        state = self.load_state()
+        baseline = state is None
+        state = state or {"seen": []}
+        self.me = self.optional("gh user", lambda: gh_json("api", "user")["login"])
+        warn(f"watching {self.repo}#{self.pr} until {self.until} (pid {os.getpid()})")
+        while True:
+            try:
+                code = self.poll(state, baseline)
+            except GhError as e:
+                if e.not_found:
+                    warn(str(e))
+                    return 2
+                emit(self.pr, f"github unreachable after retries: {snippet(str(e), 120)}")
+                return 1
+            baseline = False
+            self.save_state(state)
+            if code is not None:
+                return code
+            time.sleep(self.interval)
+
+
+def parse_target(target, repo_arg):
+    m = re.match(r"https?://[^/]+/([^/]+/[^/]+)/pull/(\d+)", target)
+    if m:
+        repo, pr = m.group(1), int(m.group(2))
+    elif target.isdigit():
+        repo, pr = None, int(target)
+    else:
+        die(f"not a PR number or URL: {target}")
+    repo = repo_arg or repo
+    if not repo:
+        try:
+            repo = gh_json("repo", "view", "--json", "nameWithOwner")["nameWithOwner"]
+        except GhError as e:
+            die(f"cannot detect the repo ({e}); pass --repo")
+    if not re.fullmatch(r"[\w.-]+/[\w.-]+", repo):
+        die(f"bad repo: {repo}")
+    return repo, pr
+
+
+def main():
+    ap = argparse.ArgumentParser(prog="pr-wait", description="Watch one PR; print one line per event.")
+    ap.add_argument("pr", help="PR number or GitHub PR URL")
+    ap.add_argument("--repo", help="owner/name (default: from URL or current checkout)")
+    ap.add_argument("--until", choices=["green", "any-change"], default="green")
+    ap.add_argument("--interval", type=int, default=20, help="seconds between polls (min 5)")
+    args = ap.parse_args()
+    floor = int(os.environ.get("PR_WAIT_MIN_INTERVAL", "5"))
+    interval = max(args.interval, floor)
+    try:
+        repo, pr = parse_target(args.pr, args.repo)
+        watcher = Watcher(repo, pr, args.until, interval)
+        watcher.lock()
+        return watcher.run()
+    except KeyboardInterrupt:
+        return 130
+    except FileNotFoundError as e:
+        die(str(e))
+
+
+if __name__ == "__main__":
+    sys.exit(main())

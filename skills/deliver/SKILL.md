@@ -1,0 +1,148 @@
+---
+name: deliver
+description: Take a task from idea to a merged PR without supervision. Run `/deliver <task>` to go all the way to merge, or `/deliver ready <task>` to stop when the PR is ready to merge.
+disable-model-invocation: true
+argument-hint: "[ready] <task>"
+---
+
+You run the whole delivery alone: plan, build, prove, cross-review, open the PR, watch it, and merge. The user has left. Nobody answers questions quickly, so decide small things yourself and record each decision in the run log.
+
+## Modes
+
+- `/deliver <task>`: go all the way to merged.
+- `/deliver ready <task>`: same flow, but never merge.
+  - Before step 1, turn off auto-merge and leave any merge queue on the PR, if a PR exists.
+  - Check again before each push. Someone may have turned it back on.
+  - The final verdict is one of `Ready to merge`, `Waiting for required approval`, or `Blocked`.
+
+If the first word of the arguments is `ready`, use ready mode. The rest is the task.
+
+## Run log
+
+Keep the log at `~/.local/state/mstack/runs/<repo>/<slug>/log.md`. Make `<slug>` a short name for the task, in lowercase with dashes. This folder is outside the repo, so nothing from it can be committed.
+
+The log holds:
+- the task and the success check
+- the plan
+- every decision you made without asking, with the reason
+- links to evidence
+- the crosscheck ledger
+- the current step
+
+Update it after each step. On resume (after a restart or after context compaction), read the log first, then continue at the current step. Do not start over.
+
+## Flow
+
+Each step ends with a condition. Do not move on until it is true.
+
+1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code. It is a claim that can be shown false. It names the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). Never weaken it later.
+   Done when the success check is in the log.
+2. **Plan.** Small task: a few lines in the log. Big task: a short plan with ordered steps. Give edits to subagents when your harness has them.
+   Done when the plan is in the log.
+3. **Build.** Make the smallest change that meets the success check. Work on a branch, never the default branch. Commit in steps. Get the "before" result first:
+   - Adds or fixes behaviour: write the failing test or repro first. Run it. Save the failing output to the run folder. Commit the test where the repo has tests. Then write the fix.
+   - Keeps behaviour: run the behaviour command on the unchanged code first. Save its output to the run folder.
+
+   Done when the "before" result is saved and the change is committed on the branch.
+4. **Verify.** Use the `verify-changes` skill. Then branch on its verdict:
+   - `VERIFIED`: continue.
+   - `NOT VERIFIED`: fix, then verify again. Try at most 3 times. If it still fails, take the unverified path.
+   - `INCONCLUSIVE`: take the unverified path at once.
+
+   The **unverified path**: open a draft PR, put `Unverified: <what and why>` at the top of the body, skip crosscheck, never merge, and go to step 9.
+   Done when the verdict is `VERIFIED` or the unverified path is taken.
+5. **Crosscheck.** Use the `crosscheck` skill on the local diff, before the PR exists. Fix the accepted findings. Then use the `verify-changes` skill again for those fixes, without its independent check. The independent check runs once per delivery, unless a fix changes behaviour.
+   Done when the ledger has no open `blocker` or `should`, or a dispute is recorded (see Unattended rules).
+6. **Open PR.** Fetch and rebase on the latest default branch first. Write the body from `PR-TEMPLATE.md` in this skill's directory. Link the PR to the thread when the harness can.
+   Done when the PR exists and its body has the problem first, `## Verification`, and `## Crosscheck`.
+7. **Watch.** Follow the waiting rules below. Fix real CI failures and bot findings. Verify each fix before you push it. Rebase when the PR is behind.
+   Done when the merge gate passes, the watch limit is reached, the run is blocked, or only item 3 cannot pass for a reason waiting does not change (see Merge gate).
+8. **Merge gate.** `/deliver` only. Check every item below on the latest commit. If all pass, merge. In ready mode, do not merge: pick the verdict instead.
+   Done when the PR is merged, or the verdict is chosen.
+9. **Report.** Use the report shape below.
+
+## Unattended rules
+
+### Waiting on the PR
+
+**In T3 Code:**
+1. Link the PR, then call `watch_pull_request`.
+2. End the turn. T3 wakes you on each PR event.
+3. Call `unwatch_pull_request` before the final report and before any question.
+4. Never run `pr-wait`, `sleep` loops, or Monitor here.
+
+**Everywhere else:** do not end the turn while checks or bots are pending. Nobody will wake you. Run `scripts/pr-wait` from this skill's directory, by absolute path:
+
+```
+<this skill's directory>/scripts/pr-wait <pr|url> [--repo owner/name] [--until green|any-change] [--interval 20]
+```
+
+- In Claude Code, run it under Monitor with timeout 3600000 ms. Start it again after each push, after exit code 1, and after a resume.
+- In other harnesses, run it as one long command.
+- Exit code `0`: the condition is met, or the PR is merged. Exit code `1`: something needs action. Exit code `2`: bad input, or another watcher is already running for this PR.
+- Each stdout line is one event. Act on events that need action: a failed check, a new comment, behind base. Stay silent on the others.
+
+### Other rules
+
+- **Disputed finding.** If a crosscheck finding is still disputed after 2 replies, do not merge. Record both sides in the PR and report.
+- **Limits.**
+  - Crosscheck: 3 rounds, or 5 for security, auth, data loss, or concurrency.
+  - CI: retry a flaky check at most 2 times.
+  - Watching: 2 hours. Then stop at ready and report.
+- **Asking.** Use the harness question tool: `AskUserQuestion` in Claude Code, `request_user_input` in Codex. Never ask in a plain message. If no answer comes, take the safe path: draft PR, no merge, report. Ask only when you truly cannot choose.
+
+## Merge gate
+
+All of these must be true on the latest commit:
+
+1. The proof covers every change in the diff, including review fixes and real conflict fixes.
+2. The `verify-changes` verdict is `VERIFIED`.
+3. Crosscheck has no open `blocker` or `should`, and at least one reviewer ran on a different model.
+4. Required checks are green.
+5. Review bots have finished. Each finding is fixed or dismissed with a written reason.
+6. No human review is requesting changes.
+7. The branch is up to date with the default branch, and GitHub reports it as mergeable. Run `git fetch` right before merging.
+
+Merge with the method the repo already uses. Never use `--admin` or any other bypass.
+
+**Item 3 cannot pass by waiting** in two cases: the crosscheck was same-model only, or a dispute is recorded. Waiting does not change either one. So if item 3 is the only item that cannot pass, and it fails for one of these two reasons:
+- Keep watching only until the other items pass.
+- Then stop at ready. Do not merge. Do not wait for the 2-hour limit.
+- Say why in the report: `needs your decision: <same-model review | disputed finding Cn>`.
+
+This applies in both modes. `/deliver` does not merge in this case.
+
+Ready-mode verdicts:
+- `Ready to merge`: all 7 items pass. Also use it when only item 3 fails for the two reasons above, and the other items pass. Add the note `needs your decision: <same-model review | disputed finding Cn>`.
+- `Waiting for required approval`: items 1 to 5 and 7 pass, and the repo needs a human approval you do not have.
+- `Blocked`: any other failure. Say which item.
+
+## Authority
+
+Allowed without asking:
+- create branches
+- commit and push to the PR's own branch, including `--force-with-lease` after a rebase
+- run any test, dev server, browser, or simulator needed for proof
+- open the PR
+- merge (`/deliver` only, and only when the gate passes)
+
+Never:
+- touch production
+- delete data
+- change things outside the repo
+- force-push any other branch
+- close PRs
+- push to the default branch
+- bypass branch protection
+
+## Report
+
+Put these in this order:
+1. Open questions, first, each with the default you took.
+2. PR link, and the merge commit or the ready verdict.
+3. Proof: the `verify-changes` verdict and its `## Verification` summary.
+4. Crosscheck: reviewers, rounds, open ledger items.
+5. Every decision made without asking.
+6. What stayed unverified.
+
+Take the facts from the run log. Done when the log's current step reads `reported`.

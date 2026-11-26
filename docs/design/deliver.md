@@ -1,0 +1,199 @@
+# Design: deliver
+
+Status: built (first slice); not yet used end to end.
+
+Where this document and the skills differ, the skills win.
+
+## Goal
+
+I give the agent a task and walk away. The agent plans, builds, verifies, gets a cross-model review, opens a PR, watches CI and review bots, and merges. Or it stops when the PR is ready to merge, if I asked for that.
+
+When it cannot decide something alone, it does **not** stall and does **not** merge. It stops at "ready", leaves the PR open, and puts the open question at the top of its report.
+
+## Pieces
+
+| Piece | Kind | Invoked by | Job |
+|---|---|---|---|
+| `deliver` | skill | me (`/deliver`) | Runs the whole flow below. |
+| `verify-changes` | skill | model, or me | Proves that a change does what it claims. |
+| `crosscheck` | skill | model, or me | Gets reviewers on other models to check a diff, in limited rounds. |
+| `pr-wait` | script (in `deliver/scripts/`) | `deliver` | Waits for PR events (checks, comments, merge state) and prints one line per event. |
+
+Later slice, not in this one: `create-verify-skill`, which writes a per-project `verify-<app>` skill (launch, health check, how to drive the app, evidence rules, cleanup, feature map). `verify-changes` uses that skill when it exists and falls back to generic steps when it doesn't.
+
+## Modes
+
+- `/deliver <task>`: go all the way to merged.
+- `/deliver ready <task>`: same flow, but never merge. Turn off auto-merge and leave any merge queue before starting.
+
+## Flow
+
+1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code: a claim that can be shown false, made of the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). The success check cannot be weakened later.
+2. **Plan.** Small task: a few lines in the run log. Big task: a short plan with ordered steps. Hand edits to subagents when the harness has them.
+3. **Build.** Make the smallest change that meets the success check. Work on a branch, never the default branch, and commit in steps. Get the "before" result first:
+   - Adds or fixes behaviour: write the failing test or repro, run it, save the failing output to the run folder, and commit the test where the repo has tests. Then write the fix.
+   - Keeps behaviour: run the behaviour command on the unchanged code first and save its output.
+4. **Verify.** Run `verify-changes`. The next step depends on the verdict:
+   - `VERIFIED`: continue.
+   - `NOT VERIFIED`: fix and verify again, at most 3 times. If it still fails, open a **draft** PR marked unverified (see Unattended rules), skip crosscheck and merging, and report.
+   - `INCONCLUSIVE` (the change cannot be proven here): same as above. Draft PR, no crosscheck, no merge, report.
+5. **Crosscheck.** Run `crosscheck` on the local diff, before the PR exists. Fix the accepted findings, then rerun `verify-changes` for those fixes without the independent check. The independent check runs once per delivery, unless a fix changes behaviour.
+6. **Open PR.** Rebase on the latest default branch first. The body leads with the problem and includes `## Verification` and `## Crosscheck` sections. No AI or model attribution.
+7. **Watch.** Use the harness PR watch if there is one, otherwise `pr-wait`. Fix real CI failures and bot findings, and verify each fix before pushing it. Rebase when the PR is behind.
+8. **Merge gate** (`/deliver` only). See below.
+9. **Report.** PR link, merge commit or "ready" verdict, proof, crosscheck result, every decision made without asking, and the open questions first.
+
+### Unattended rules
+
+- **Waiting on the PR:**
+  - **In T3 Code:** link the PR, call `watch_pull_request`, then end the turn. T3 wakes the agent on each PR event. Do not run `pr-wait`, sleep loops or Monitor. Call `unwatch_pull_request` before the final report or before asking a question.
+  - **Elsewhere:** run `pr-wait`, under Monitor in Claude Code or as one long command, and do not end the turn while checks or bots are pending. Nobody will wake the agent again.
+- **If something cannot be proven:** open the PR as a draft, write `Unverified: <what and why>` at the top of the body, never merge, and report.
+- **If a crosscheck finding is still disputed after 2 replies:** do not merge. Record both sides in the PR and report.
+- **Limits:**
+  - crosscheck: 3 rounds, or 5 for security, auth, data loss or concurrency
+  - CI: retry a flaky check at most 2 times
+  - watching: 2 hours, then stop at "ready" and report
+- **Asking:** use the harness question tool (`AskUserQuestion` in Claude Code, `request_user_input` in Codex), never a plain message. If no answer comes, take the safe path above.
+
+## verify-changes
+
+Works in any project:
+
+1. **Success check from intake.** If called alone, write one first.
+2. **Before.** Two change types:
+   - **Adds or fixes behaviour:** pick one command that fails on the base. Where the repo has tests, the failing test is committed before the fix. If there is no good place for a test, say so in the report.
+   - **Keeps behaviour** (refactor, rename, performance work, dependency bump, cleanup): pick a command that shows the behaviour, such as tests that cover the touched code, a CLI run, a request, or a screenshot. For performance work, also measure the metric and state the threshold.
+
+   If the caller already holds a "before" result from the base, reuse it. Otherwise get it without disturbing the current checkout: create a temporary worktree at the merge base (`git worktree add <tmp> <merge-base>`), run there (copy in the new test file if the test is part of the change), save the output, then remove the worktree (`git worktree remove <tmp>`).
+3. **After.** Rerun the same command with the same data and environment. For performance work, measure the metric again.
+4. **Verdict:** exactly one of `VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`. For "adds or fixes behaviour", `VERIFIED` means before failed and after passed. For "keeps behaviour", it means before and after give the same result (and the metric meets the threshold, for performance work). `INCONCLUSIVE`, or a check run in the wrong place (a unit test for a UI change), blocks "done". Green mocked tests do not prove the user flow works.
+5. **Independent check.** One fresh agent, on another model when available, gets the diff, the task, the success check and the evidence, but not the author's reasoning. Its only job is to ask whether the proof is real: rerun it, and try to break the **behaviour**. Code quality is not its job, because crosscheck covers that. Only findings it shows by running code count. At most 2 cycles.
+6. **Lowered-bar scan of the diff.** Flag new `@ts-ignore`, `eslint-disable`, `.skip`/`.only`, removed assertions, lowered thresholds, and stubbed or `TODO` code. A tightened bar passes silently. A lowered bar is reported. A scan that cannot run counts as a failure, not a pass.
+7. **Evidence** goes in the run folder (see Run log): commands, before and after output, screenshots. The PR's `## Verification` section summarizes it: success check, command, before and after, verdict, who checked it, and what stayed unverified.
+
+If the project has a `verify-<app>` skill, use it to launch and drive the app, and prove the change through **every entry point** the feature map lists for the touched features. Without one, use generic steps (run the CLI, a browser via Playwright or DevTools, HTTP calls) and write "no project verify skill" in the PR.
+
+## crosscheck
+
+- **Reviewers:** use whatever is available, in this order:
+  1. T3 `delegate_task` to other providers
+  2. my `delegate-*` CLIs (Grok, OpenCode, Jcode)
+  3. a fresh same-model subagent
+
+  Aim for 2 or 3 reviewers from different providers. The PR records which reviewers actually ran.
+- **Brief (read-only):** repo, base SHA, the exact `git diff <base>` command, intent, out of scope, success check and check results. Reviewers must not edit, commit, push, comment, or start subagents.
+- **Severity:**
+  - `blocker`: the intended case is wrong.
+  - `should`: a real bug that users will hit, within the intent.
+  - `nit`: everything else. Another code path, a rare case, or a small cost counts as a nit, whatever label the reviewer gave it.
+  - **Evidence rule:** a `blocker` or `should` needs proof, either a command or test that shows the bug, or an exact trace through the code (file:line, input, wrong output). Without proof, it counts as a nit.
+- **Ledger:** each finding gets a stable id (`C1`, `C2`, ...) and a state: open, fixed, declined (with a reason), or follow-up.
+- **Rounds:** one full review pass is one round. Check each result against the code as it arrives. Stop early when a round returns only nits.
+- **Scope:** if review made the diff bigger, cut first. Prefer deleting or narrowing code over adding a new helper, lock or cache. Do not agree just to end the loop. Declined items become follow-ups in the PR.
+- **Output:** a `## Crosscheck` section with the rounds, the reviewers, each reviewer's verdict per round, and the open ledger items.
+
+## pr-wait
+
+Our own script: Python 3 standard library plus `gh`, no other dependencies.
+
+- **Usage:** `pr-wait <pr|url> [--repo owner/name] [--until green|any-change] [--interval 20]`
+  - `green`: all required checks have passed on the head commit.
+  - `any-change`: exit on the first new event.
+  - There is no `ready` mode. `deliver` checks the merge gate itself, so the script does not need to know which bots matter.
+- **Stdout:** one line per real event, for example `#12 failed: <check> <link>`, `#12 comment from <user>`, `#12 behind base`, `#12 green on <sha>`, `#12 ready on <sha>`, `#12 merged`. Progress goes to stderr.
+- **Exit codes:** `0` condition met or merged; `1` needs action; `2` bad input, or another watcher already running.
+- **State:**
+  - one lock per PR
+  - state stored in `~/.local/state/mstack/pr-wait/`, so it cannot collide with tstack's watcher
+  - the first run records a baseline and reports nothing
+  - required checks are read from branch protection and rulesets, so a check that has not started counts as pending
+  - two identical polls are needed before checks count as finished
+
+## Merge gate
+
+All of these must be true on the latest commit:
+
+1. The proof covers every change in the diff, including review fixes and real conflict fixes.
+2. The `verify-changes` verdict is `VERIFIED`.
+3. Crosscheck has no open `blocker` or `should`, and at least one reviewer was on a different model.
+4. Required checks are green.
+5. Review bots have finished, and each finding is fixed or dismissed with a written reason.
+6. No human review is requesting changes.
+7. The branch is up to date with the default branch, and GitHub reports it as mergeable. Run `git fetch` right before merging.
+
+Merge with the method the repo already uses. Never use `--admin` or other bypasses.
+
+**Item 3 cannot pass by waiting** when the crosscheck was same-model only, or when a dispute is recorded. If item 3 is the only item that cannot pass, and it fails for one of these two reasons, keep watching only until the other items pass. Then stop at ready: do not merge, and do not wait for the 2-hour limit. Say why in the report. This applies in both modes.
+
+Ready-mode verdicts:
+- `Ready to merge`: all 7 items pass. Also used when only item 3 fails for the two reasons above, with the note `needs your decision: <same-model review | disputed finding Cn>`.
+- `Waiting for required approval`: items 1 to 5 and 7 pass, and the repo needs a human approval the agent does not have.
+- `Blocked`: any other failure, with the failing item named.
+
+## Authority
+
+**Allowed without asking:**
+- create branches
+- commit and push to the PR's own branch, including `--force-with-lease` after a rebase
+- run any test, dev server, browser or simulator needed for proof
+- open the PR
+- merge (`/deliver` only, and only when the gate passes)
+
+**Never:**
+- touch production
+- delete data
+- change things outside the repo
+- force-push any other branch
+- close PRs
+- push to the default branch
+- bypass branch protection
+
+## Run log
+
+`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` holds the task, success check, plan, decisions, evidence links, the crosscheck ledger and the current step. It lets a run resume after context compaction or a restart. It is the source for the final report.
+
+## Repo layout (this slice)
+
+```
+skills/
+  deliver/SKILL.md
+  deliver/PR-TEMPLATE.md
+  deliver/scripts/pr-wait
+  verify-changes/SKILL.md
+  crosscheck/SKILL.md
+scripts/
+  link.sh              # symlink skills/* into ~/.claude/skills and ~/.agents/skills
+  check-frontmatter    # name matches folder, description present
+docs/design/deliver.md
+README.md              # what mstack is, credits
+.gitignore             # inspiration/
+```
+
+Frontmatter is `name` and `description` only. The exception is `deliver`, which also sets `disable-model-invocation: true` so that only I can start it.
+
+## Decisions
+
+- Crosscheck runs **before** the PR opens, so the PR has no review churn and bots run on code that has already been reviewed. (confirmed)
+- If no other provider is reachable, crosscheck runs with a fresh same-model reviewer and says so in the PR. `/deliver` then **stops at ready instead of merging**, because a review by the same model is weaker. (confirmed)
+- Harness: just for me, no per-harness adapters. `link.sh` covers Claude Code and `~/.agents/skills`. (confirmed)
+- `pr-wait` is written from scratch, using tstack's interface as the model. It has `green` and `any-change` only. (built)
+
+## Filled in during build
+
+- Ready mode is set by the first argument word `ready`.
+- The run slug is a short task name in lowercase with dashes.
+- `NOT VERIFIED` is retried 3 times, then the unverified path is taken. `INCONCLUSIVE` goes straight to the unverified path.
+- An independent check finding still open after cycle 2 makes the verdict `NOT VERIFIED`.
+- Later crosscheck rounds get the new diff plus the ledger.
+- Disputes: each side replies twice.
+- The PR template has the sections Problem, Change, Verification, Crosscheck, and an optional Disputed section.
+- The PR template names reviewer models, only inside the Verification and Crosscheck fields (see Open questions).
+
+## Open questions
+
+- The PR template names reviewer models. This may conflict with the rule of no AI attribution in PR descriptions. Default: keep the names, because they are facts about the checks.
+
+## Credits
+
+Ideas from tstack (Theo), mattpocock/skills, addyosmani/agent-skills, and pstack and cursor-team-kit (Cursor plugins). No text is copied.
