@@ -19,7 +19,7 @@ When it cannot decide something alone, it does **not** stall and does **not** me
 | `crosscheck` | skill | model, or me | Gets reviewers on other models to check a diff, in limited rounds. |
 | `pr-wait` | script (in `deliver/scripts/`) | `deliver` | Waits for PR events (checks, comments, merge state) and prints one line per event. |
 
-Later slice, not in this one: `create-verify-skill`, which writes a per-project `verify-<app>` skill (launch, health check, how to drive the app, evidence rules, cleanup, feature map). `verify-changes` uses that skill when it exists and falls back to generic steps when it doesn't.
+`create-verify-skill` writes a per-project `verify-<app>` skill (start, ready check, drive, evidence, stop, limits, feature map). `verify-changes` uses it when it exists and falls back to generic steps when it doesn't. See [create-verify-skill.md](create-verify-skill.md).
 
 ## Modes
 
@@ -69,10 +69,10 @@ Works in any project:
 3. **After.** Rerun the same command with the same data and environment. For performance work, measure the metric again.
 4. **Verdict:** exactly one of `VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`. For "adds or fixes behaviour", `VERIFIED` means before failed and after passed. For "keeps behaviour", it means before and after give the same result (and the metric meets the threshold, for performance work). `INCONCLUSIVE`, or a check run in the wrong place (a unit test for a UI change), blocks "done". Green mocked tests do not prove the user flow works.
 5. **Independent check.** One fresh agent, on another model when available, gets the diff, the task, the success check and the evidence, but not the author's reasoning. Its only job is to ask whether the proof is real: rerun it, and try to break the **behaviour**. Code quality is not its job, because crosscheck covers that. Only findings it shows by running code count. At most 2 cycles. It saves its evidence in `verify/cycle-<n>/` inside the run folder and removes its own worktrees and temp folders. The caller checks that nothing was left behind.
-6. **Lowered-bar scan of the diff.** Flag new `@ts-ignore`, `eslint-disable`, `.skip`/`.only`, removed assertions, lowered thresholds, and stubbed or `TODO` code. A tightened bar passes silently. A lowered bar is reported. A scan that cannot run counts as a failure, not a pass.
+6. **Lowered-bar scan of the diff.** Flag new `@ts-ignore`, `eslint-disable`, `.skip`/`.only`, removed assertions, lowered thresholds, and stubbed or `TODO` code, and in a project verify skill a removed feature or entry point or a weakened Proof line. A tightened bar passes silently. A lowered bar is reported. A scan that cannot run counts as a failure, not a pass.
 7. **Evidence** goes in the run folder (see Run log): commands, before and after output, screenshots. The PR's `## Verification` section summarizes it: success check, command, before and after, verdict, who checked it, and what stayed unverified.
 
-If the project has a `verify-<app>` skill, use it to launch and drive the app, and prove the change through **every entry point** the feature map lists for the touched features. Without one, use generic steps (run the CLI, a browser via Playwright or DevTools, HTTP calls) and write "no project verify skill" in the PR.
+If the project has verify skills, use each one whose app the diff touches to start and drive the app. Prove the change through **every entry point** the feature map lists for the touched features. A touched feature that is "not driven yet" gets its entry written and driven first. A diff that matches no feature is not a pass. Runs may add to the map in their own commit, but removing from it is a lowered bar. Without a verify skill, use generic steps (run the CLI, a browser via Playwright or DevTools, HTTP calls), write "no project verify skill" in the PR, and suggest `/create-verify-skill`.
 
 ## crosscheck
 

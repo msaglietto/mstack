@@ -2,7 +2,7 @@
 
 mstack is my own set of skills and tools for working with AI coding agents.
 
-It has only things I wrote. Third-party skills are installed separately.
+It has only things I wrote. Third-party skills are installed separately. It only holds skills that apply across projects. Anything tied to one project lives in that project's repo.
 
 ## Skills
 
@@ -10,6 +10,7 @@ It has only things I wrote. Third-party skills are installed separately.
   - `/deliver <task>` goes all the way to merged.
   - `/deliver ready <task>` does the same work but never merges.
 - `verify-changes`: proves that a change works. It writes a success check and gives one verdict: `VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`. For new or fixed behaviour, the check fails before the change and passes after it. For refactors and other changes that keep behaviour, the check gives the same result before and after.
+- `create-verify-skill`: writes a `verify-<app>` skill into a project, one per runnable app. It says how to start, check, drive and stop the app, and keeps a map of its features and entry points. `verify-changes` uses it, and adds what each run learns. Run `/create-verify-skill` again to refresh it.
 - `crosscheck`: reviewers on other models check a diff, in a limited number of rounds.
 - `pr-wait`: a script inside `deliver` (`skills/deliver/scripts/pr-wait`). It waits for PR events such as checks, comments and merge state, and prints one line per event.
 
@@ -50,16 +51,21 @@ skills/
     scripts/pr-wait
     scripts/tests/
   verify-changes/SKILL.md
+  create-verify-skill/
+    SKILL.md
+    templates/
   crosscheck/SKILL.md
 scripts/
   link.sh
   check-frontmatter
   tests/
 docs/design/deliver.md
+docs/design/create-verify-skill.md
 README.md
 ```
 
 The design of `deliver` is in [docs/design/deliver.md](docs/design/deliver.md).
+The design of `create-verify-skill` is in [docs/design/create-verify-skill.md](docs/design/create-verify-skill.md).
 
 ## Credits
 

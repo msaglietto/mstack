@@ -88,6 +88,7 @@ Each step ends with a condition. Do not move on until it is true.
 ### Other rules
 
 - **Disputed finding.** If a crosscheck finding is still disputed after 2 replies, do not merge. Record both sides in the PR and report.
+- **No project verify skill.** Do not create one during a run. It is a big change outside the task. Suggest `/create-verify-skill` in the report.
 - **Limits.**
   - Crosscheck: 3 rounds, or 5 for security, auth, data loss, or concurrency.
   - CI: retry a flaky check at most 2 times.
@@ -163,7 +164,7 @@ Put these in this order:
 3. Proof: the `verify-changes` verdict and its `## Verification` summary.
 4. Crosscheck: reviewers, rounds, open ledger items.
 5. Every decision made without asking.
-6. What stayed unverified.
+6. What stayed unverified. With no project verify skill, say so and suggest `/create-verify-skill`.
 7. Leftovers: worktrees you did not remove (harness-made or unknown), or "none".
 
 Take the facts from the run log. Done when the log's current step reads `reported`.

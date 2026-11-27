@@ -45,6 +45,7 @@ Proof means a command that shows the change did what it claims. If the change ad
    - removed assertions
    - lowered thresholds or timeouts
    - stubbed code, or new `TODO`
+   - in a project verify skill: a removed feature or entry point, or a weakened Proof line
 
    A tightened bar passes without comment. Report every lowered bar. If the scan cannot run, count it as a failure, not a pass.
    Done when each item is checked and the findings are listed.
@@ -57,9 +58,21 @@ Proof means a command that shows the change did what it claims. If the change ad
 
 ## Project skill
 
-If the project has a `verify-<app>` skill, use it to launch and drive the app. Prove the change through every entry point its feature map lists for the touched features. One entry point is not enough.
+Look for verify skills in `.agents/skills/verify-*/`. Claude Code also sees them under `.claude/skills/`. Use each one whose app the diff touches: the diff changes a file under its App root, or in a shared package that the app uses. Read its `features/index.md`. Each line there has a Touches part. Use it to find the features the diff touches.
 
-Without one, use generic steps: run the CLI, drive a browser with Playwright or DevTools, or make HTTP calls. Write "no project verify skill" in the section.
+- Start, check and drive the app with the skill's steps. Stop it with the skill's Stop steps.
+- Prove the change through every entry point the map lists for each touched feature. One entry point is not enough.
+- If a touched feature is `not driven yet`, write its full entry and drive it before the before and after runs. If you can't, list it under `Not verified`. Then the verdict can be `VERIFIED` only if the success check was proven another way, in the right place.
+- If a part of the diff inside an app matches no Touches line (shared code, global styles, a repo-wide sweep), that is not a pass. Name the features it affects yourself, and treat them as touched. If you can't tell, list the gap under `Not verified`.
+- An entry point behind a human-only login, or behind another item under Limits, is unreachable. List it under `Not verified`. Never count it as verified through another entry point.
+
+**Add what you learn.** You may add features and entry points, fix Start or Drive steps that were wrong, add Watch-out notes, and mark entries `driven <date> <commit>`. Put these edits in their own commit, and list them in the PR.
+
+**Don't lower the map.** Removing a feature or an entry point, or weakening a Proof line, is a lowered bar (see step 6). It needs a written reason.
+
+**Map and app disagree.** If the app no longer does what a Proof line says, report it as a possible regression. Don't edit the map to match, unless the task is to change that behaviour. Then the map edit is part of the change, and the success check covers it.
+
+Without a verify skill, use generic steps: run the CLI, drive a browser with Playwright or DevTools, or make HTTP calls. Write "no project verify skill" in the section, and suggest `/create-verify-skill` in your report.
 
 ## Independent check
 
@@ -70,6 +83,7 @@ One fresh agent checks that your proof is real.
 - the task
 - the success check
 - the evidence
+- the paths of the project verify skills in use, if any. Tell it to start and drive the app with them, not with probes of its own.
 - a folder for its own evidence: `verify/cycle-<n>/` inside the evidence folder from step 7. Tell it never to make a new run folder.
 - the cleanup rule, written into its prompt: before it returns, remove every worktree and temp folder it made, except its own harness-made checkout.
 
@@ -104,7 +118,7 @@ Record which one ran, and say so if it was the same model.
 - Checked by: <checker and model, or "same-model subagent">
 - Lowered bars: <list, or "none">
 - Not verified: <what stayed unproven, or "nothing">
-- Project skill: <verify-<app>, or "no project verify skill">
+- Project skill: <verify skills used, comma-separated, or "no project verify skill">
 ```
 
 Finish by returning the verdict and the evidence folder path.
