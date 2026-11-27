@@ -37,8 +37,8 @@ Update it after each step. On resume (after a restart or after context compactio
 
 Each step ends with a condition. Do not move on until it is true.
 
-1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code. It is a claim that can be shown false. It names the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). Never weaken it later.
-   Done when the success check is in the log.
+1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code. It is a claim that can be shown false. It names the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). Never weaken it later. Record the output of `git worktree list` in the log, so you can clean up at the end.
+   Done when the success check and the worktree list are in the log.
 2. **Plan.** Small task: a few lines in the log. Big task: a short plan with ordered steps. Give edits to subagents when your harness has them.
    Done when the plan is in the log.
 3. **Build.** Make the smallest change that meets the success check. Work on a branch, never the default branch. Commit in steps. Get the "before" result first:
@@ -61,7 +61,7 @@ Each step ends with a condition. Do not move on until it is true.
    Done when the merge gate passes, the watch limit is reached, the run is blocked, or only item 3 cannot pass for a reason waiting does not change (see Merge gate).
 8. **Merge gate.** `/deliver` only. Check every item below on the latest commit. If all pass, merge. In ready mode, do not merge: pick the verdict instead.
    Done when the PR is merged, or the verdict is chosen.
-9. **Report.** Use the report shape below.
+9. **Report.** First clean up. Remove the worktrees and temp folders this run made: compare `git worktree list` with the list from intake. Do not remove worktrees the harness made, such as T3 delegate worktrees. List them in the report instead. Then use the report shape below.
 
 ## Unattended rules
 
@@ -109,10 +109,12 @@ Merge with the method the repo already uses. Never use `--admin` or any other by
 
 **Checks that are red on the base.** A check that is also red on the base branch does not block item 4 only if all three are true:
 - (a) It is not a required check.
-- (b) This PR does not make it worse: the same or fewer failures, and none in changed files. Show this by running the check on the base and on the branch.
+- (b) This PR does not make it worse: no new failures. Run the check on the base and on the branch, and compare the two failure lists with line numbers stripped. The branch's list must be the same as the base's, or a subset of it.
 - (c) The PR body says so in one line at the top.
 
 A required check must be green. No exception. If the PR makes the check worse, it blocks.
+
+**Checks skipped because of a red-on-base check.** CI may skip a check only because it needs a check that is red on the base (for example, a test job that needs a failing typecheck job). Treat it like that check. It does not block item 4 only if (a) it is not a required check, (b) you ran its command yourself on the base and on the branch, and the branch has no new failures, and (c) the PR body's top line names it too.
 
 **Merging into production.** Merging counts as touching production when a merge into the base branch triggers a production deploy. Check the CI/CD workflows, such as `.github/workflows/*`, for deploys on push to the base branch. If one exists, `/deliver` does not merge. It stops at ready, in both modes, with the verdict `Ready to merge` and the note `needs your decision: merge deploys to production (<workflow file>)`.
 
@@ -156,5 +158,6 @@ Put these in this order:
 4. Crosscheck: reviewers, rounds, open ledger items.
 5. Every decision made without asking.
 6. What stayed unverified.
+7. Leftovers: harness-made worktrees you did not remove, or "none".
 
 Take the facts from the run log. Done when the log's current step reads `reported`.

@@ -70,6 +70,7 @@ One fresh agent checks that your proof is real.
 - the task
 - the success check
 - the evidence
+- a folder for its own evidence. Called from `deliver`: `<run folder>/verify/`. Never a new run folder.
 
 **Do not give it:** your reasoning, your plan, or your opinion of the result.
 
@@ -78,6 +79,8 @@ One fresh agent checks that your proof is real.
 **Count only findings it proves by running code.** A guess is not a finding.
 
 **Cycles:** at most 2. Each cycle is one check, then your fixes. If a finding is still open after cycle 2, the verdict is `NOT VERIFIED`.
+
+**Cleanup:** the checker removes any worktree or temp folder it made before it returns.
 
 **Pick the checker in this order:**
 1. T3 `delegate_task`, sent to another provider.

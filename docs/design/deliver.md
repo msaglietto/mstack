@@ -1,6 +1,6 @@
 # Design: deliver
 
-Status: built (first slice). Used end to end once (candelight PR #3), which stopped at ready because the merge deploys to production. The 3-provider crosscheck panel and the `pr-wait` reading of required checks have not been tried in a real run yet.
+Status: built (first slice). Used end to end twice on candelight: PR #3 (stopped at ready, the merge deploys to production) and PR #4 (a repo-wide lint fix in ready mode, with the 3-provider panel). `pr-wait` has not run in a real session yet. Under T3 the skill uses `watch_pull_request` instead. Its reading of required checks is covered by the unit tests only.
 
 Where this document and the skills differ, the skills win.
 
@@ -124,7 +124,7 @@ All of these must be true on the latest commit:
 
 Merge with the method the repo already uses. Never use `--admin` or other bypasses.
 
-**Checks that are red on the base.** A check that is also red on the base does not block item 4 only if: (a) it is not a required check, (b) the PR does not make it worse (same or fewer failures, none in changed files), shown by running it on the base and the branch, and (c) the PR body says so in one line at the top. A required check must be green, no exception. If the PR makes it worse, it blocks.
+**Checks that are red on the base.** A check that is also red on the base does not block item 4 only if: (a) it is not a required check, (b) the PR does not make it worse (no new failures: the branch's failure list, line numbers stripped, is the same as the base's or a subset of it), shown by running it on the base and the branch, and (c) the PR body says so in one line at the top. A required check must be green, no exception. If the PR makes it worse, it blocks. A check that CI skipped only because it needs a red-on-base check is treated the same way, using a local run of its command on the base and on the branch.
 
 **Merging into production.** A merge counts as touching production when merging into the base triggers a production deploy (check `.github/workflows/*` and similar for deploys on push to the base). Then `/deliver` does not merge. It stops at ready with the verdict `Ready to merge` and the note `needs your decision: merge deploys to production (<workflow file>)`.
 
@@ -155,7 +155,7 @@ Ready-mode verdicts:
 
 ## Run log
 
-`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` starts with one `Current step: <n or reported>` line, updated in place, never a new heading. Below it, the task, success check, plan, decisions, evidence links and the crosscheck ledger are each one heading, appended to. It lets a run resume after context compaction or a restart. It is the source for the final report.
+`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` starts with one `Current step: <n or reported>` line, updated in place, never a new heading. Below it, the task, success check, plan, decisions, evidence links and the crosscheck ledger are each one heading, appended to. It lets a run resume after context compaction or a restart. It is the source for the final report. Intake records `git worktree list`. Before the report, the run removes the worktrees and temp folders it made and lists harness-made ones as leftovers. The independent checker saves its evidence in `<run folder>/verify/`.
 
 ## Repo layout (this slice)
 
@@ -203,6 +203,12 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 - The PR template's `## Verification` block is copied from `verify-changes`, which is the single source. It now has the `Type` and `Lowered bars` lines.
 - A check that is red on the base blocks only if it is required or the PR makes it worse. Otherwise the PR body says so in one line at the top.
 - The run log has one `Current step` line near the top, updated in place. Other sections are one heading each and are appended to.
+
+## Learned from second run
+
+- "None in changed files" was too strict for repo-wide changes such as a format sweep. The base-red rule now compares failure lists: the branch's list must be the same as the base's or a subset of it.
+- A CI check skipped because it needs a red-on-base check is treated like that check, backed by a local run on the base and the branch.
+- Runs left worktrees and temp folders behind, and the checker wrote evidence to a separate run folder. Intake now records the worktree list, the report step cleans up, and checker evidence goes in `<run folder>/verify/`.
 
 ## Open questions
 
