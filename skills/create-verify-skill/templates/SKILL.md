@@ -1,15 +1,17 @@
 ---
 name: verify-<app>
-description: Start, check, drive and stop <app>, with a map of its features and entry points. Use when verifying a change to <app>, or when called from verify-changes.
+description: Start, check, drive and stop <app name in words> (<app>), with a map of its features and entry points. Use when verifying a change to <app>, or when called from verify-changes.
 ---
 
 <One or two lines: what the app is and what this skill is for. The feature map is in features/index.md.>
+
+Used on its own with no change named, run a smoke check: Start, ready check, each driven feature's Proof, then Stop. Save evidence in a scratch folder outside the repo. Report that it proves the setup works, not any change.
 
 App root: <the folders that belong to this app, and the shared packages it uses>
 
 ## Start
 
-<Commands from a clean checkout to a running app: install, env, data, start. Ports. Env var names and where their values come from, never the values. Test data and how to reset it. Whether a second copy can run next to the first, and how.>
+<Commands from a clean checkout to a running app: install, env, data, start. Ports. Env var names and where their values come from, never the values. Test data and how to reset it. Whether a second copy can run next to the first, and how. First check whether the app is already running. If it is, use it and never stop it. Note the exit code of any command that exits non-zero in normal use. Write output claims only after seeing them.>
 
 ## Ready check
 
@@ -17,15 +19,15 @@ App root: <the folders that belong to this app, and the shared packages it uses>
 
 ## Drive
 
-<The tool to use. Stable handles: routes, test ids, commands. How to log in.>
+<The tool to use. Stable handles: routes, test ids, commands. How to log in. Run every command from the repo root. Every command works in a new shell: state goes in files in the per-run temp folder, never a secret. Its path goes in a pointer file inside the checkout, in a folder confirmed gitignored with `git check-ignore`. Record the id of everything the run creates, when it is created.>
 
 ## Evidence
 
-<What to capture for this app (screenshot, response body, CLI output, a read-only data check) and how.>
+<What to capture for this app (screenshot, response body, CLI output, a read-only data check) and how. Save it in the caller's evidence folder.>
 
 ## Stop
 
-<Stop only what you started. Reset the data you changed. Keep the evidence.>
+<Stop only what this run started. Delete by the recorded ids, never by a name pattern. Never let an unset or empty variable widen a delete: check it first. Work when the run stopped partway. Reset the data you changed. Remove the per-run temp folder and the pointer file. Keep the evidence.>
 
 ## Limits
 

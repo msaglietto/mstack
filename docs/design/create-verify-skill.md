@@ -1,6 +1,6 @@
 # Design: create-verify-skill
 
-Status: built, untested. It has not run on a real project yet (see Testing). Where this document and the skill differ, the skill wins.
+Status: built. First real run: a web app (Astro on Cloudflare Workers): 9 features indexed, 5 driven, and the hand-off test passed. Refresh tested on the same app: 5 entries re-driven, the hand-off test needed three rounds. Still to test: an API or CLI project, then one `/deliver` run that uses a verify skill. Where this document and the skill differ, the skill wins.
 
 ## Goal
 
@@ -46,11 +46,11 @@ One verify skill per runnable app (web, mobile, API, CLI, desktop). It is commit
 ### SKILL.md sections
 
 - **App root** (one line above the sections): the app's folders and the shared packages it uses, so a run can tell which apps a diff touches.
-- **Start.** Commands from a clean checkout to a running app: install, env, data, start. Ports. Env var names and where their values come from, never the values. Test data and how to reset it. Whether a second copy can run next to the first, and how.
+- **Start.** Commands from a clean checkout to a running app: install, env, data, start. Ports. Env var names and where their values come from, never the values. Test data and how to reset it. Whether a second copy can run next to the first, and how. Check first whether the app is already running; if so, use it and never stop it. Note exit codes that are non-zero in normal use.
 - **Ready check.** One read-only command that says the app is up and usable, including logged in when that's needed.
-- **Drive.** The tool (Playwright, curl, the CLI itself, the harness's device tools for mobile). Stable handles: routes, test ids, commands. How to log in.
-- **Evidence.** What to capture for this app (screenshot, response body, CLI output, a read-only data check) and how.
-- **Stop.** Stop only what you started. Reset the data you changed. Keep the evidence.
+- **Drive.** The tool (Playwright, curl, the CLI itself, the harness's device tools for mobile). Stable handles: routes, test ids, commands. How to log in. Commands run from the repo root and work in a new shell; state lives in files in a per-run temp folder, never a secret. A pointer file inside the checkout, in a gitignored folder, holds its path. The run records the id of everything it creates. Used on its own with no change named, it runs a smoke check and reports that it proves the setup works, not any change.
+- **Evidence.** What to capture for this app (screenshot, response body, CLI output, a read-only data check) and how. It goes in the caller's evidence folder.
+- **Stop.** Stop only what this run started. Delete by the recorded ids, never by a name pattern, and never let an unset or empty variable widen a delete. It works after a partial run. Reset the data you changed. Keep the evidence. Remove the per-run temp folder.
 - **Limits.** What can't be checked locally, and why: a human-only login (OAuth, 2FA), a paid service, a production-only system.
 
 ### Feature map
@@ -58,17 +58,17 @@ One verify skill per runnable app (web, mobile, API, CLI, desktop). It is commit
 `features/index.md` lists every feature found, one line each:
 - id (kebab-case)
 - one line in user words
-- Touches: coarse code areas (folders or routes), so a run can tell which features a diff touches. Coarse on purpose, so it stays true longer
+- Touches: coarse code areas (real paths: folders or routes, no aliases), so a run can tell which features a diff touches. Coarse on purpose, so it stays true longer
 - status: `driven <date> <commit>` or `not driven yet`
 
 Each `features/<id>.md` has:
 - **What it is**, in user words.
 - **Entry points**: every way a user reaches it (menu, deep link, keyboard shortcut, API call, CLI flag).
-- **Steps**: for each entry point, the actions and what you see after each.
-- **Proof**: the observable result that shows the feature works. For a change to data, also a second read-only view of the data.
+- **Steps**: for each entry point, the actions and what you see after each. Each step is a command you can run as written.
+- **Proof**: the observable result that shows the feature works. For a change to data, also a second read-only view of the data. Each check must be able to fail.
 - **Watch out**: things that trip a run (timing, flaky loading, needed data).
 
-Touches is on the index line so every feature has one, driven or not.
+Touches is on the index line so every feature has one, driven or not. Shared code (layouts, global styles, shared helpers, middleware, config files, static assets) goes in the Touches of every feature that uses it.
 
 No function names or file-level detail outside Touches. They go stale fast.
 
@@ -80,7 +80,7 @@ No function names or file-level detail outside Touches. They go stale fast.
 4. **Write SKILL.md** for each app.
 5. **Map features.** Index every feature you find in routes, screens, commands and endpoints. Ask the user to confirm the 5 most used, since you can't see usage. Write full entries for those 5.
 6. **Drive them.** Drive each full entry for real, through every entry point. Fix the entry until it works, or record the gap under Watch out or Limits. Mark it `driven`.
-7. **Hand-off test.** Give a fresh subagent only the generated skill. It must start the app, pass the ready check, drive one feature, and stop the app. If it fails, fix the skill and repeat.
+7. **Hand-off test.** Give a fresh subagent only the generated skill. It must start the app, pass the ready check, drive one feature, and stop the app. If it fails, fix the skill and repeat. A step it had to adapt or guess is a finding. If its findings change Start, the ready check, Drive or Stop, run it again with a new subagent.
 8. **Finish.** Leave the changes uncommitted. Report the apps, the features indexed, the features driven, and the limits.
 
 ## Refresh
@@ -88,7 +88,7 @@ No function names or file-level detail outside Touches. They go stale fast.
 Same skill, run on a project that already has verify skills.
 
 - **Start, Ready check, Stop**: run them. Fix what no longer works.
-- **Index**: compare it with the current routes, screens, commands and endpoints. Add new features as `not driven yet`. A feature that seems gone needs a code reference before you remove it.
+- **Index**: compare it with the current routes, screens, commands and endpoints. Check that shared code is on every feature that uses it, and that every line lists real paths. Add new features as `not driven yet`. A feature that seems gone needs a code reference before you remove it.
 - **Driven entries**: drive each one again.
 - **Map and app disagree**: if the app no longer does what a Proof line says, report it as a possible bug. Don't edit the map to match.
 
@@ -134,6 +134,23 @@ Until then, the status stays "built, untested".
 - A run that touches a `not driven yet` feature writes and drives its entry first. Otherwise the feature is not verified (owner's call).
 - Removing map entries or weakening proof is a lowered bar. A mismatch between the map and the app is reported as a possible regression, never fixed in the doc (owner's call).
 - Every feature carries a coarse Touches part on its index line, so runs can match a diff to any feature, driven or not. A diff that matches no feature is not a pass.
+
+## Learned from first run
+
+- Shared code was listed under one feature only (a layout used by four pages sat under the home page). A change there would look like it touched one feature. Shared code now goes in the Touches of every feature that uses it.
+- Agent shells often lose variables between calls. Commands now work in a new shell, with state in files in a per-run temp folder, never a secret.
+- Fixed temp paths (`/tmp/<name>`) clash between parallel runs and were never removed. The skill now uses one per-run temp folder, and Stop removes it.
+- The hand-off test found weak spots, and the fixes were checked by hand, not by a fresh agent. A rerun is now needed when the fixes change Start, the ready check, Drive or Stop.
+- The generated description named only the app id ("web"). It now names the app in words too. Evidence goes in the caller's folder.
+
+## Learned from Refresh run
+
+- Run state sat in a fixed `/tmp/<name>.run`, which clashes between two clones. The pointer file now lives inside the checkout, in a folder confirmed gitignored with `git check-ignore`. Every command runs from the repo root.
+- Stop used a name pattern, and an unset variable would have widened it to match everything. It also missed things with no name. The run now records the id of everything it creates, when it creates it. Stop deletes by those ids, checks each value is set, and works after a partial run.
+- Start didn't look for a running copy, and one status command exits 1 when nothing runs, which breaks `&&` chains. Start now checks first and never stops what it didn't start. Exit codes are written down. A claim about output is written only after seeing it, because one claim about page format was false.
+- Steps pointed to other files in prose, and a lookup was left unwritten. A text search for a bare class name also matched inline CSS, so the check could not fail. Each step is now a command you can run, each Proof must be able to fail, and a step the hand-off agent had to adapt or guess is a finding.
+- Touches missed config files and static assets, and some lines used aliases such as "same as above". Those are now listed, every line lists real paths, and Refresh checks both.
+- Used alone with no change named, the skill had no defined job. It now runs a smoke check (start, ready check, each driven Proof, stop), saves evidence outside the repo, and reports that it proves the setup works, not any change.
 
 ## Open questions
 

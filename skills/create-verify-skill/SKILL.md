@@ -55,29 +55,34 @@ No `<...>` may be left in the output. Check with `grep -rn '<[a-zA-Z][^>]*>' .ag
 
 The generated `SKILL.md` frontmatter has two keys:
 - `name: verify-<app>`
-- `description: Start, check, drive and stop <app>, with a map of its features and entry points. Use when verifying a change to <app>, or when called from verify-changes.`
+- `description: Start, check, drive and stop <app name in words> (<app>), with a map of its features and entry points. Use when verifying a change to <app>, or when called from verify-changes.`
 
 Do not add `disable-model-invocation`. Agents must be able to load it.
 
 ### Sections of the app skill
 
+- **Direct use** (one line near the top): when the skill is used on its own with no change named, run a smoke check. Start, ready check, each driven feature's Proof, then Stop. Save evidence in a scratch folder outside the repo. The report says it proves the setup works, not any change.
 - **App root** (one line above the sections): the folders that belong to this app, and the shared packages it uses. `verify-changes` uses it to tell whether a diff touches this app.
-- **Start.** Commands from a clean checkout to a running app: install, env, data, start. Ports. Env var names and where their values come from. Test data and how to reset it. Whether a second copy can run next to the first, and how.
+- **Start.** Commands from a clean checkout to a running app: install, env, data, start. Ports. Env var names and where their values come from. Test data and how to reset it. Whether a second copy can run next to the first, and how. First check whether the app is already running. If it is, use it and never stop it: this run didn't start it. Where a command exits non-zero in normal use (a status command that exits 1 when nothing runs), write down that exit code, so `&&` chains and `set -e` don't break. Write a claim about a command's output only after you have seen it.
 - **Ready check.** One read-only command that says the app is up and usable, including logged in when that is needed.
-- **Drive.** The tool (Playwright, curl, the CLI itself, the harness's device tools for mobile). Stable handles: routes, test ids, commands. How to log in.
-- **Evidence.** What to capture for this app (screenshot, response body, CLI output, a read-only data check) and how.
-- **Stop.** Stop only what you started. Reset the data you changed. Keep the evidence.
+- **Drive.** The tool (Playwright, curl, the CLI itself, the harness's device tools for mobile). Stable handles: routes, test ids, commands. How to log in. Write every command so it works when each call starts a new shell: agent shells often lose variables between calls. Run every command from the repo root. Keep state (ids, cookies, tokens) in files inside one per-run temp folder (for example `T=$(mktemp -d)`). Write its path to a pointer file inside the checkout, in a folder confirmed gitignored with `git check-ignore`, so each checkout has its own. A fixed path outside the checkout clashes between two clones. Never put a secret value in those files. Read secrets from their source each time. Record the id of everything the run creates (rows, records, files, accounts) in the run state at the moment it is created.
+- **Evidence.** What to capture for this app (screenshot, response body, CLI output, a read-only data check) and how. Save it in the evidence folder the caller gives (`verify-changes` passes one). Without a caller, use a scratch folder outside the repo.
+- **Stop.** Stop only what this run started. Delete what the run created by the ids recorded in the run state, never by a name pattern: a pattern misses things that have no name. An unset or empty variable must never widen a delete or cleanup (`LIKE '$N%'` with `N` unset becomes `LIKE '%'`): check each value is set and non-empty first, and skip the step if not. Stop must work when the run stopped partway and some values were never set. Reset the data you changed. Remove the per-run temp folder and the pointer file. Keep the evidence.
 - **Limits.** What can't be checked locally, and why: a human-only login (OAuth, 2FA), a paid service, a production-only system.
 
 ### Feature map
 
 `features/index.md` lists every feature, one line each: id (kebab-case), one line in user words, **Touches** (coarse code areas, folders or routes), and a status: `driven <date> <commit>` or `not driven yet`. Touches is on the index line so that every feature has one, driven or not. Keep it coarse, so it stays true longer.
 
+Shared code goes in the Touches of every feature that uses it: layouts, global styles, shared helpers, middleware, config files (build, deploy and runtime config, the package manifest) and static assets. Check this with a search for who imports or uses it. If a shared area is used by nearly every feature, write it in each one anyway. A run must see every feature it can break.
+
+Every index line lists real paths. No aliases, "same as above" or "see the note": a run matches a diff against each line on its own.
+
 Each `features/<id>.md` has:
 - **What it is**, in user words.
 - **Entry points**: every way a user reaches the feature (menu, deep link, keyboard shortcut, API call, CLI flag).
-- **Steps**: one list per entry point. Each step is an action and what you see after it.
-- **Proof**: the observable result that shows the feature works. For a change to data, add a second read-only view of the data.
+- **Steps**: one list per entry point. Each step is an action and what you see after it. Each step is a command you can run as written. Don't point to another file in prose ("see the login feature") without giving the command or a script. Don't leave a lookup unwritten ("save the ids" with no command that gets them).
+- **Proof**: the observable result that shows the feature works. For a change to data, add a second read-only view of the data. Each check must be able to fail: try it where it should fail, or on the case before the change, and make sure it matches only the thing it proves. A text search for a bare class name also matches inline CSS, so search for the attribute instead.
 - **Watch out**: things that trip a run (timing, flaky loading, needed data).
 
 Write no function names or file-level detail outside Touches. They go stale fast.
@@ -94,9 +99,9 @@ Write no function names or file-level detail outside Touches. They go stale fast
    Done when each app has a `SKILL.md` with all six sections and a symlink.
 5. **Map the features.** Index every feature you find in routes, screens, commands and endpoints, each with its Touches. You can't see usage, so ask the user to confirm the 5 most used. Write full entries for those 5.
    Done when `features/index.md` lists every feature, and the user confirmed the top 5 and each has a full entry.
-6. **Drive them.** Drive each full entry for real, through every entry point. Fix the entry until it works, or record the gap under Watch out or Limits. Mark it `driven <date> <commit>`. Leave the rest `not driven yet`.
+6. **Drive them.** Drive each full entry for real, through every entry point. Fix the entry until it works, or record the gap under Watch out or Limits. Try each Proof where it should fail, to see that it can. Mark it `driven <date> <commit>`. Leave the rest `not driven yet`.
    Done when each full entry is marked `driven` or has its gap written down.
-7. **Hand-off test.** Start a fresh subagent. Give it only the path of the generated skill, nothing else. It must start the app, pass the ready check, drive one feature, and stop the app. If it fails, fix the skill and run the test again.
+7. **Hand-off test.** Start a fresh subagent. Give it only the path of the generated skill, nothing else. It must start the app, pass the ready check, drive one feature, and stop the app. If it fails, or its findings make you change Start, the ready check, Drive or Stop, fix the skill and run the test again with a new fresh subagent. A step the subagent had to adapt or guess is a finding: fix the step. Small fixes to one feature's steps don't need a rerun; drive them yourself.
    Done when a fresh subagent passes all four, or the failure is in the report.
 8. **Finish.** Stop every app you started, with the Stop steps you wrote. Leave the changes uncommitted. Write the report (see below).
    Done when nothing you started is still running and the report is written.
@@ -106,7 +111,7 @@ Write no function names or file-level detail outside Touches. They go stale fast
 Run it on a project that already has verify skills.
 
 - **Start, Ready check, Stop.** Run them. Fix what no longer works.
-- **Index.** Compare it with the current routes, screens, commands and endpoints. Check that each Touches line still matches the code. Add new features as `not driven yet`. A feature that seems gone needs a code reference that shows it is gone before you remove it.
+- **Index.** Compare it with the current routes, screens, commands and endpoints. Check that each Touches line still matches the code. Check that shared code (including config files and static assets) is listed on every feature that uses it, and that every line lists real paths, with no aliases or "same as above". Add new features as `not driven yet`. A feature that seems gone needs a code reference that shows it is gone before you remove it.
 - **Driven entries.** Drive each one again. Update its date and commit.
 - **Map and app disagree.** If the app no longer does what a Proof line says, report it as a possible bug. Don't edit the map to match.
 - **Check the links.** Each `.claude/skills/verify-<app>` symlink exists and points to the right place. Add a missing one. Never replace a path that exists.
