@@ -50,7 +50,7 @@ Add one column per round used.
 Rules:
 - Copy the `## Verification` block from the `verify-changes` output. That skill is the single source for its format.
 - Copy the `## Crosscheck` block from the `crosscheck` output. That skill is the single source for its format.
-- If a check is red on the base and you rely on the base-red exception, put one line at the top of the body: `Red on base: <check>, not made worse by this PR`.
+- If a check is red on the base and you rely on the base-red exception, put one line at the top of the body: `Red on base: <check>, not made worse by this PR`. If CI skipped a job because of it, add `; skipped in CI, checked locally: <job>` to the same line.
 - Do not add lines about AI, a model, or "generated with" tools. The Verification and Crosscheck fields name reviewers because they are facts about the checks. Nothing else names a model.
 - Declined review items go in the body as follow-ups.
 - If a crosscheck dispute is open, add a `## Disputed` section with both sides.

@@ -70,7 +70,8 @@ One fresh agent checks that your proof is real.
 - the task
 - the success check
 - the evidence
-- a folder for its own evidence. Called from `deliver`: `<run folder>/verify/`. Never a new run folder.
+- a folder for its own evidence: `verify/cycle-<n>/` inside the evidence folder from step 7. Tell it never to make a new run folder.
+- the cleanup rule, written into its prompt: before it returns, remove every worktree and temp folder it made, except its own harness-made checkout.
 
 **Do not give it:** your reasoning, your plan, or your opinion of the result.
 
@@ -80,7 +81,7 @@ One fresh agent checks that your proof is real.
 
 **Cycles:** at most 2. Each cycle is one check, then your fixes. If a finding is still open after cycle 2, the verdict is `NOT VERIFIED`.
 
-**Cleanup:** the checker removes any worktree or temp folder it made before it returns.
+**After it returns:** run `git worktree list` and look for its temp folders. If it left a worktree or temp folder of its own behind, remove it and note this in the evidence. Do not remove harness-made worktrees.
 
 **Pick the checker in this order:**
 1. T3 `delegate_task`, sent to another provider.

@@ -30,6 +30,7 @@ Below it, each of these is one heading. Append to the heading, do not add a new 
 - Decisions: every decision you made without asking, with the reason
 - Evidence: links to evidence
 - Crosscheck ledger
+- Worktrees: the `git worktree list` output from intake, then every worktree and temp folder this run creates, added when you create it
 
 Update it after each step. On resume (after a restart or after context compaction), read the log first, then continue at the current step. Do not start over.
 
@@ -37,7 +38,7 @@ Update it after each step. On resume (after a restart or after context compactio
 
 Each step ends with a condition. Do not move on until it is true.
 
-1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code. It is a claim that can be shown false. It names the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). Never weaken it later. Record the output of `git worktree list` in the log, so you can clean up at the end.
+1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code. It is a claim that can be shown false. It names the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). Never weaken it later. Record the output of `git worktree list` under Worktrees in the log, so you can clean up at the end.
    Done when the success check and the worktree list are in the log.
 2. **Plan.** Small task: a few lines in the log. Big task: a short plan with ordered steps. Give edits to subagents when your harness has them.
    Done when the plan is in the log.
@@ -61,7 +62,7 @@ Each step ends with a condition. Do not move on until it is true.
    Done when the merge gate passes, the watch limit is reached, the run is blocked, or only item 3 cannot pass for a reason waiting does not change (see Merge gate).
 8. **Merge gate.** `/deliver` only. Check every item below on the latest commit. If all pass, merge. In ready mode, do not merge: pick the verdict instead.
    Done when the PR is merged, or the verdict is chosen.
-9. **Report.** First clean up. Remove the worktrees and temp folders this run made: compare `git worktree list` with the list from intake. Do not remove worktrees the harness made, such as T3 delegate worktrees. List them in the report instead. Then use the report shape below.
+9. **Report.** First clean up. Remove only the worktrees and temp folders that the log's Worktrees heading lists as made by this run. Never remove your current checkout, a worktree that was there at intake, or a worktree you don't recognize. Then compare `git worktree list` with the intake list. Name every other new worktree, such as a T3 delegate worktree, under Leftovers in the report. Then use the report shape below.
 
 ## Unattended rules
 
@@ -100,7 +101,7 @@ All of these must be true on the latest commit:
 1. The proof covers every change in the diff, including review fixes and real conflict fixes.
 2. The `verify-changes` verdict is `VERIFIED`.
 3. Crosscheck has no open `blocker` or `should`, and at least one reviewer ran on a different model.
-4. Required checks are green. Other checks are green too, with one exception (see Checks that are red on the base).
+4. Required checks are green. Other checks are green too, with one exception (see Checks that are red on the base, and Checks skipped because of a red-on-base check).
 5. Review bots have finished. Each finding is fixed or dismissed with a written reason.
 6. No human review is requesting changes.
 7. The branch is up to date with the default branch, and GitHub reports it as mergeable. Run `git fetch` right before merging.
@@ -108,13 +109,18 @@ All of these must be true on the latest commit:
 Merge with the method the repo already uses. Never use `--admin` or any other bypass.
 
 **Checks that are red on the base.** A check that is also red on the base branch does not block item 4 only if all three are true:
-- (a) It is not a required check.
-- (b) This PR does not make it worse: no new failures. Run the check on the base and on the branch, and compare the two failure lists with line numbers stripped. The branch's list must be the same as the base's, or a subset of it.
+- (a) It is not a required check. Find the required checks with `gh pr checks <pr> --required`. If GitHub says branch protection is not available on the repo's plan, no check is required. If you cannot tell for any other reason (an error, a permission 403), treat every check as required.
+- (b) This PR does not make it worse: no new failures. Run the full check on the merge base and on the branch head, in clean checkouts, with the same packages, suites and flags. Do not let it stop at the first failing package (for example, use `--continue`). Write one line per failure: the file or test name and the error code or message, with line and column numbers removed. Keep duplicates. Every line in the branch's list must appear in the base's list at least as many times. If the check stops early, prints no per-failure lines, or gives different results on reruns, this exception does not apply and the check blocks.
 - (c) The PR body says so in one line at the top.
 
-A required check must be green. No exception. If the PR makes the check worse, it blocks.
+A required check must be green. No exception. If a required check is red on the base, or skipped because of one, do not widen the task to fix the base and do not wait out the watch limit. Stop watching, and report the PR as blocked on item 4. If the PR makes any check worse, it blocks.
 
-**Checks skipped because of a red-on-base check.** CI may skip a check only because it needs a check that is red on the base (for example, a test job that needs a failing typecheck job). Treat it like that check. It does not block item 4 only if (a) it is not a required check, (b) you ran its command yourself on the base and on the branch, and the branch has no new failures, and (c) the PR body's top line names it too.
+A flaky failure is not a red-on-base failure. Retry a flaky check at most 2 times. If it still fails, it blocks.
+
+**Checks skipped because of a red-on-base check.** Sometimes CI skips a job only because it depends on a check that is red on the base (for example, a test job with `needs: lint-typecheck`). Confirm that dependency in the workflow file, and confirm that the red check passes the rule above. Then the skipped job does not block item 4 only if all three are true:
+- (a) It is not a required check (found the same way as above).
+- (b) You ran all of the job's steps yourself, on clean checkouts of the merge base and the branch head, with the same flags and environment variables as CI, and compared the results with the failure-list rule above. If the job passes on the base, it must pass on the branch. If the job needs something you cannot match locally (a CI service such as a database, secrets, another OS, or a matrix target), this exception does not apply and the job blocks.
+- (c) The PR body's top line names it.
 
 **Merging into production.** Merging counts as touching production when a merge into the base branch triggers a production deploy. Check the CI/CD workflows, such as `.github/workflows/*`, for deploys on push to the base branch. If one exists, `/deliver` does not merge. It stops at ready, in both modes, with the verdict `Ready to merge` and the note `needs your decision: merge deploys to production (<workflow file>)`.
 
@@ -158,6 +164,6 @@ Put these in this order:
 4. Crosscheck: reviewers, rounds, open ledger items.
 5. Every decision made without asking.
 6. What stayed unverified.
-7. Leftovers: harness-made worktrees you did not remove, or "none".
+7. Leftovers: worktrees you did not remove (harness-made or unknown), or "none".
 
 Take the facts from the run log. Done when the log's current step reads `reported`.

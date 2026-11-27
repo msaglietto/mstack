@@ -1,6 +1,6 @@
 # Design: deliver
 
-Status: built (first slice). Used end to end twice on candelight: PR #3 (stopped at ready, the merge deploys to production) and PR #4 (a repo-wide lint fix in ready mode, with the 3-provider panel). `pr-wait` has not run in a real session yet. Under T3 the skill uses `watch_pull_request` instead. Its reading of required checks is covered by the unit tests only.
+Status: built (first slice). Used end to end twice on candelight: PR #3 (stopped at ready, the merge deploys to production) and PR #4 (a repo-wide lint fix in ready mode, with the 3-provider panel). `pr-wait` has not run in a real session yet. Under T3 the skill uses `watch_pull_request` instead. `pr-wait`'s reading of required checks is covered by the unit tests only.
 
 Where this document and the skills differ, the skills win.
 
@@ -28,7 +28,7 @@ Later slice, not in this one: `create-verify-skill`, which writes a per-project 
 
 ## Flow
 
-1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code: a claim that can be shown false, made of the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). The success check cannot be weakened later.
+1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code: a claim that can be shown false, made of the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). The success check cannot be weakened later. Intake records `git worktree list` in the run log.
 2. **Plan.** Small task: a few lines in the run log. Big task: a short plan with ordered steps. Hand edits to subagents when the harness has them.
 3. **Build.** Make the smallest change that meets the success check. Work on a branch, never the default branch, and commit in steps. Get the "before" result first:
    - Adds or fixes behaviour: write the failing test or repro, run it, save the failing output to the run folder, and commit the test where the repo has tests. Then write the fix.
@@ -41,7 +41,7 @@ Later slice, not in this one: `create-verify-skill`, which writes a per-project 
 6. **Open PR.** Rebase on the latest default branch first. The body leads with the problem and includes `## Verification` and `## Crosscheck` sections. No AI or model attribution.
 7. **Watch.** Use the harness PR watch if there is one, otherwise `pr-wait`. Fix real CI failures and bot findings, and verify each fix before pushing it. Rebase when the PR is behind.
 8. **Merge gate** (`/deliver` only). See below.
-9. **Report.** PR link, merge commit or "ready" verdict, proof, crosscheck result, every decision made without asking, and the open questions first.
+9. **Report.** First clean up the worktrees and temp folders the run log lists as made by this run. Then: PR link, merge commit or "ready" verdict, proof, crosscheck result, every decision made without asking, the open questions first, and leftover worktrees the run did not remove.
 
 ### Unattended rules
 
@@ -68,7 +68,7 @@ Works in any project:
    If the caller already holds a "before" result from the base, reuse it. Otherwise get it without disturbing the current checkout: create a temporary worktree at the merge base (`git worktree add <tmp> <merge-base>`), run there (copy in the new test file if the test is part of the change), save the output, then remove the worktree (`git worktree remove <tmp>`).
 3. **After.** Rerun the same command with the same data and environment. For performance work, measure the metric again.
 4. **Verdict:** exactly one of `VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`. For "adds or fixes behaviour", `VERIFIED` means before failed and after passed. For "keeps behaviour", it means before and after give the same result (and the metric meets the threshold, for performance work). `INCONCLUSIVE`, or a check run in the wrong place (a unit test for a UI change), blocks "done". Green mocked tests do not prove the user flow works.
-5. **Independent check.** One fresh agent, on another model when available, gets the diff, the task, the success check and the evidence, but not the author's reasoning. Its only job is to ask whether the proof is real: rerun it, and try to break the **behaviour**. Code quality is not its job, because crosscheck covers that. Only findings it shows by running code count. At most 2 cycles.
+5. **Independent check.** One fresh agent, on another model when available, gets the diff, the task, the success check and the evidence, but not the author's reasoning. Its only job is to ask whether the proof is real: rerun it, and try to break the **behaviour**. Code quality is not its job, because crosscheck covers that. Only findings it shows by running code count. At most 2 cycles. It saves its evidence in `verify/cycle-<n>/` inside the run folder and removes its own worktrees and temp folders. The caller checks that nothing was left behind.
 6. **Lowered-bar scan of the diff.** Flag new `@ts-ignore`, `eslint-disable`, `.skip`/`.only`, removed assertions, lowered thresholds, and stubbed or `TODO` code. A tightened bar passes silently. A lowered bar is reported. A scan that cannot run counts as a failure, not a pass.
 7. **Evidence** goes in the run folder (see Run log): commands, before and after output, screenshots. The PR's `## Verification` section summarizes it: success check, command, before and after, verdict, who checked it, and what stayed unverified.
 
@@ -124,7 +124,7 @@ All of these must be true on the latest commit:
 
 Merge with the method the repo already uses. Never use `--admin` or other bypasses.
 
-**Checks that are red on the base.** A check that is also red on the base does not block item 4 only if: (a) it is not a required check, (b) the PR does not make it worse (no new failures: the branch's failure list, line numbers stripped, is the same as the base's or a subset of it), shown by running it on the base and the branch, and (c) the PR body says so in one line at the top. A required check must be green, no exception. If the PR makes it worse, it blocks. A check that CI skipped only because it needs a red-on-base check is treated the same way, using a local run of its command on the base and on the branch.
+**Checks that are red on the base.** A check that is also red on the base does not block item 4 only if: (a) it is not a required check (read with `gh pr checks --required`; if that can't be read, every check counts as required, except when GitHub says protection is not available on the repo's plan); (b) the PR does not make it worse: run the full check to completion on clean checkouts of the base and the branch, write one line per failure with line and column numbers removed, keep duplicates, and every branch line must appear in the base list at least as often (a check that stops early, gives no per-failure lines, or is flaky can't use the exception); and (c) the PR body says so in one line at the top. A required check must be green, no exception. If a required check is red on the base, the run does not widen the task or wait; it stops and reports the PR as blocked. A job that CI skipped only because it needs a red-on-base check is treated the same way, using a local run of all its steps with CI's flags and environment. A job that needs CI-only services, secrets, or another OS can't use the exception.
 
 **Merging into production.** A merge counts as touching production when merging into the base triggers a production deploy (check `.github/workflows/*` and similar for deploys on push to the base). Then `/deliver` does not merge. It stops at ready with the verdict `Ready to merge` and the note `needs your decision: merge deploys to production (<workflow file>)`.
 
@@ -155,7 +155,7 @@ Ready-mode verdicts:
 
 ## Run log
 
-`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` starts with one `Current step: <n or reported>` line, updated in place, never a new heading. Below it, the task, success check, plan, decisions, evidence links and the crosscheck ledger are each one heading, appended to. It lets a run resume after context compaction or a restart. It is the source for the final report. Intake records `git worktree list`. Before the report, the run removes the worktrees and temp folders it made and lists harness-made ones as leftovers. The independent checker saves its evidence in `<run folder>/verify/`.
+`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` starts with one `Current step: <n or reported>` line, updated in place, never a new heading. Below it, the task, success check, plan, decisions, evidence links and the crosscheck ledger are each one heading, appended to. It lets a run resume after context compaction or a restart. It is the source for the final report. A Worktrees heading holds the intake `git worktree list` and every worktree and temp folder the run creates. Before the report, the run removes only what that heading lists as its own, and lists other new worktrees as leftovers. The independent checker saves its evidence in `verify/cycle-<n>/` inside the run folder.
 
 ## Repo layout (this slice)
 
@@ -206,9 +206,10 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 
 ## Learned from second run
 
-- "None in changed files" was too strict for repo-wide changes such as a format sweep. The base-red rule now compares failure lists: the branch's list must be the same as the base's or a subset of it.
+- "None in changed files" was too strict for repo-wide changes such as a format sweep. The base-red rule now compares failure lists from full runs, keeping duplicates: every branch failure must appear in the base list at least as often.
 - A CI check skipped because it needs a red-on-base check is treated like that check, backed by a local run on the base and the branch.
-- Runs left worktrees and temp folders behind, and the checker wrote evidence to a separate run folder. Intake now records the worktree list, the report step cleans up, and checker evidence goes in `<run folder>/verify/`.
+- Runs left worktrees and temp folders behind, and the checker wrote evidence to a separate run folder. The run log now has a Worktrees heading, the report step removes only what the run recorded making, and checker evidence goes in `verify/cycle-<n>/`.
+- Review of these fixes (Gemini 4 Neon) found that the gate failed open. Now: if required checks can't be read, every check counts as required; a required check that is red on the base stops the run as blocked; a flaky check can't use the base-red exception.
 
 ## Open questions
 
