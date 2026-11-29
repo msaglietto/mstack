@@ -51,11 +51,11 @@ Build the files from the templates in this skill's directory. Copy each one, the
 - `templates/index.md` for `features/index.md`.
 - `templates/feature.md` for each `features/<id>.md`.
 
-No `<...>` may be left in the output. Check with `grep -rn '<[a-zA-Z][^>]*>' .agents/skills/verify-<app>` and fix every hit that is a placeholder.
+Every slot in a template is written `{{fill: ...}}`. No `{{fill:` may be left in the output. Check with `grep -rn '{{fill:' .agents/skills/verify-*` and fix every hit. No hit may remain.
 
 The generated `SKILL.md` frontmatter has two keys:
-- `name: verify-<app>`
-- `description: Start, check, drive and stop <app name in words> (<app>), with a map of its features and entry points. Use when verifying a change to <app>, or when called from verify-changes.`
+- `name: verify-{{fill: app}}`
+- `description: Start, check, drive and stop {{fill: app name in words}} ({{fill: app}}), with a map of its features and entry points. Use when verifying a change to {{fill: app name in words}}, or when called from verify-changes.`
 
 Do not add `disable-model-invocation`. Agents must be able to load it.
 
@@ -77,6 +77,8 @@ Do not add `disable-model-invocation`. Agents must be able to load it.
 Shared code goes in the Touches of every feature that uses it: layouts, global styles, shared helpers, middleware, config files (build, deploy and runtime config, the package manifest) and static assets. Check this with a search for who imports or uses it. If a shared area is used by nearly every feature, write it in each one anyway. A run must see every feature it can break.
 
 Every index line lists real paths. No aliases, "same as above" or "see the note": a run matches a diff against each line on its own.
+
+Touches lists folders (and routes), not individual files, so a new file in a folder still matches. List a single file only when it sits alone outside any feature folder, such as a root config file or a package manifest. Over-matching is safe; missing a feature is not.
 
 Each `features/<id>.md` has:
 - **What it is**, in user words.
@@ -111,9 +113,9 @@ Write no function names or file-level detail outside Touches. They go stale fast
 Run it on a project that already has verify skills.
 
 - **Start, Ready check, Stop.** Run them. Fix what no longer works.
-- **Index.** Compare it with the current routes, screens, commands and endpoints. Check that each Touches line still matches the code. Check that shared code (including config files and static assets) is listed on every feature that uses it, and that every line lists real paths, with no aliases or "same as above". Add new features as `not driven yet`. A feature that seems gone needs a code reference that shows it is gone before you remove it.
+- **Index.** Compare it with the current routes, screens, commands and endpoints. Check that each Touches line still matches the code. Check that shared code (including config files and static assets) is listed on every feature that uses it, and that every line lists real paths, with no aliases or "same as above". Check that Touches lists folders and routes, not long lists of single files: replace such lists with their folders. Add new features as `not driven yet`. A feature that seems gone needs a code reference that shows it is gone before you remove it.
 - **Driven entries.** Drive each one again. Update its date and commit.
-- **Map and app disagree.** If the app no longer does what a Proof line says, report it as a possible bug. Don't edit the map to match.
+- **Map and app disagree.** If the app no longer does what a Proof line says, report it as a possible bug. Don't edit the map to match. The same goes for any output that differs from what an existing map, entry, or older verify skill says (a number, a new line in an output file, extra keys in JSON). An older verify skill may sit in another layout. Report each one under Possible bugs with the old and new values. The user decides whether it matters, not you.
 - **Check the links.** Each `.claude/skills/verify-<app>` symlink exists and points to the right place. Add a missing one. Never replace a path that exists.
 
 Then run the hand-off test (Create step 7). Finish the same way as Create: uncommitted, with a report.
@@ -133,4 +135,4 @@ End with:
 - Features driven: the number, and which ones.
 - Limits: what can't be checked, and the blockers.
 - Hand-off test: passed or failed, and why.
-- Possible bugs: map and app disagreements, or "none".
+- Possible bugs: map and app disagreements, and every output that differs from an existing map, entry, or older verify skill (including one in another layout), each with the old and new values, or "none". Don't list them elsewhere instead.

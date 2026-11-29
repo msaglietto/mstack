@@ -1,3 +1,3 @@
 # Features
 
-- <id>: <one line in user words>. Touches: <coarse folders or routes>. Status: <driven YYYY-MM-DD <commit> | not driven yet>
+- {{fill: id}}: {{fill: one line in user words}}. Touches: {{fill: folders or routes, not single files}}. Status: {{fill: driven YYYY-MM-DD commit, or not driven yet}}

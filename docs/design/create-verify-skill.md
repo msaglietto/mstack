@@ -1,6 +1,6 @@
 # Design: create-verify-skill
 
-Status: built. First real run: a web app (Astro on Cloudflare Workers): 9 features indexed, 5 driven, and the hand-off test passed. Refresh tested on the same app: 5 entries re-driven, the hand-off test needed three rounds. Still to test: an API or CLI project, then one `/deliver` run that uses a verify skill. Where this document and the skill differ, the skill wins.
+Status: built. First real run: a web app (Astro on Cloudflare Workers): 9 features indexed, 5 driven, and the hand-off test passed. Refresh tested on the same app: 5 entries re-driven, the hand-off test needed three rounds. Second project: a CLI (35 features indexed, 5 driven, the hand-off test passed twice). Still to test: one `/deliver` run that uses a verify skill. Where this document and the skill differ, the skill wins.
 
 ## Goal
 
@@ -58,7 +58,7 @@ One verify skill per runnable app (web, mobile, API, CLI, desktop). It is commit
 `features/index.md` lists every feature found, one line each:
 - id (kebab-case)
 - one line in user words
-- Touches: coarse code areas (real paths: folders or routes, no aliases), so a run can tell which features a diff touches. Coarse on purpose, so it stays true longer
+- Touches: coarse code areas (real paths: folders or routes, not individual files, no aliases), so a run can tell which features a diff touches and a new file in a folder still matches. A single file is listed only when it sits alone outside any feature folder, such as a root config file or a package manifest. Coarse on purpose, so it stays true longer
 - status: `driven <date> <commit>` or `not driven yet`
 
 Each `features/<id>.md` has:
@@ -88,9 +88,9 @@ No function names or file-level detail outside Touches. They go stale fast.
 Same skill, run on a project that already has verify skills.
 
 - **Start, Ready check, Stop**: run them. Fix what no longer works.
-- **Index**: compare it with the current routes, screens, commands and endpoints. Check that shared code is on every feature that uses it, and that every line lists real paths. Add new features as `not driven yet`. A feature that seems gone needs a code reference before you remove it.
+- **Index**: compare it with the current routes, screens, commands and endpoints. Check that shared code is on every feature that uses it, and that every line lists real paths, as folders and routes rather than single files. Add new features as `not driven yet`. A feature that seems gone needs a code reference before you remove it.
 - **Driven entries**: drive each one again.
-- **Map and app disagree**: if the app no longer does what a Proof line says, report it as a possible bug. Don't edit the map to match.
+- **Map and app disagree**: if the app no longer does what a Proof line says, report it as a possible bug. Don't edit the map to match. Any output that differs from an existing map, entry, or older verify skill (also one in another layout) is reported the same way, with the old and new values.
 
 Finish the same way as Create: uncommitted, with a report.
 
@@ -119,10 +119,8 @@ Finish the same way as Create: uncommitted, with a report.
 ## Testing
 
 The frontmatter check doesn't exercise this skill. The real test:
-1. Run it on two different kinds of project, such as a web app and an API or CLI.
-2. Then run `/deliver` on one of them, and check that the Verification section cites the feature entry points, and that the checker uses the skill and doesn't write its own probes.
-
-Until then, the status stays "built, untested".
+1. Run it on two different kinds of project. Done: a web app and a CLI.
+2. Then run `/deliver` on one of them, and check that the Verification section cites the feature entry points, and that the checker uses the skill and doesn't write its own probes. Not done yet.
 
 ## Decisions
 
@@ -151,6 +149,12 @@ Until then, the status stays "built, untested".
 - Steps pointed to other files in prose, and a lookup was left unwritten. A text search for a bare class name also matched inline CSS, so the check could not fail. Each step is now a command you can run, each Proof must be able to fail, and a step the hand-off agent had to adapt or guess is a finding.
 - Touches missed config files and static assets, and some lines used aliases such as "same as above". Those are now listed, every line lists real paths, and Refresh checks both.
 - Used alone with no change named, the skill had no defined job. It now runs a smoke check (start, ready check, each driven Proof, stop), saves evidence outside the repo, and reports that it proves the setup works, not any change.
+
+## Learned from CLI run
+
+- The run listed about 30 single files per feature, so a new file in one of those folders matched nothing. Touches now lists folders and routes, not files. A single file is listed only when it sits alone outside any feature folder (a root config file, a package manifest). Over-matching is safe; missing a feature is not. Refresh checks this.
+- The run found outputs that differed from the old map or an older verify skill (a changed number, a new line in an output file, extra keys in JSON), and reported "Possible bugs: none" while listing them elsewhere. Every such difference now goes under Possible bugs with the old and new values, also when the older skill is in another layout. The user decides whether it matters.
+- The leftover-placeholder check matched `<brief.md>` in real CLI usage text. Template slots are now written `{{fill: ...}}`, and the check is `grep -rn '{{fill:' .agents/skills/verify-*`. No hit may remain.
 
 ## Open questions
 
