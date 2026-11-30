@@ -25,12 +25,14 @@ The log starts with one line near the top: `Current step: <n or reported>`. Upda
 
 Below it, each of these is one heading. Append to the heading, do not add a new one:
 - Task
+- Branch: the branch name, filled in when you create the branch
 - Success check
 - Plan
 - Decisions: every decision you made without asking, with the reason
 - Evidence: links to evidence
 - Crosscheck ledger
 - Worktrees: the `git worktree list` output from intake, then every worktree and temp folder this run creates, added when you create it
+- Report: the final report and the `Result:` line (see Report)
 
 Update it after each step. On resume (after a restart or after context compaction), read the log first, then continue at the current step. Do not start over.
 
@@ -43,10 +45,10 @@ Each step ends with a condition. Do not move on until it is true.
 1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code. It is a claim that can be shown false. It names the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). Never weaken it later. Record the output of `git worktree list` under Worktrees in the log, so you can clean up at the end.
    Done when the success check and the worktree list are in the log.
 
-   **Started by `deliver-prd`.** If the task comes from a `deliver-prd` brief, the brief gives the success check and the run-log slug. Use the success check as is: do not rewrite or weaken it. Use the brief's slug for the log. The brief's Mode line sets the mode.
+   **Started by `deliver-prd`.** If the task comes from a `deliver-prd` brief, the brief gives the success check, the run-log slug and the absolute path of the run log. Use the success check as is: do not rewrite or weaken it. Use the brief's log path as given. The brief's Mode line sets the mode.
 2. **Plan.** Small task: a few lines in the log. Big task: a short plan with ordered steps. Give edits to subagents when your harness has them.
    Done when the plan is in the log.
-3. **Build.** Make the smallest change that meets the success check. Work on a branch, never the default branch. Commit in steps. Get the "before" result first:
+3. **Build.** Make the smallest change that meets the success check. Work on a branch, never the default branch, and record its name under Branch in the log. Commit in steps. Get the "before" result first:
    - Adds or fixes behaviour: write the failing test or repro first. Run it. Save the failing output to the run folder. Commit the test where the repo has tests. Then write the fix.
    - Keeps behaviour: run the behaviour command on the unchanged code first. Save its output to the run folder.
 
@@ -73,7 +75,7 @@ Each step ends with a condition. Do not move on until it is true.
 ### Waiting on the PR
 
 **In T3 Code:**
-1. Link the PR, then call `watch_pull_request`.
+1. Link the PR, then call `watch_pull_request` with `until: "merged"`, so the thread stays working through bots and the merge gate.
 2. End the turn. T3 wakes you on each PR event.
 3. Call `unwatch_pull_request` before the final report and before any question.
 4. Never run `pr-wait`, `sleep` loops, or Monitor here.
@@ -97,7 +99,7 @@ Each step ends with a condition. Do not move on until it is true.
   - Crosscheck: 3 rounds, or 5 for security, auth, data loss, or concurrency.
   - CI: retry a flaky check at most 2 times.
   - Watching: 2 hours. Then stop at ready and report.
-- **Asking.** Use the harness question tool: `AskUserQuestion` in Claude Code, `request_user_input` in Codex. Never ask in a plain message. If no answer comes, take the safe path: draft PR, no merge, report. Ask only when you truly cannot choose.
+- **Asking.** Use the harness question tool: `AskUserQuestion` in Claude Code, `request_user_input` in Codex. Never ask in a plain message. If no answer comes, take the safe path: draft PR, no merge, report. Ask only when you truly cannot choose. Under a `deliver-prd` brief, never ask: take the safe path and put the question at the top of the report.
 
 ## Merge gate
 
@@ -171,4 +173,6 @@ Put these in this order:
 6. What stayed unverified. With no project verify skill, say so and suggest `/create-verify-skill`.
 7. Leftovers: worktrees you did not remove (harness-made or unknown), or "none".
 
-Take the facts from the run log. Done when the log's current step reads `reported`.
+Take the facts from the run log. Write the report into `log.md` under the `Report` heading. Add one line to it: `Result: merged <sha> | ready <reason> | draft <reason> | blocked <item> | park <question>`. Then set `Current step: reported`. A hard-to-undo stop uses `Result: park`, with the question, its options and a recommended one in the report.
+
+Done when the log's current step reads `reported`.

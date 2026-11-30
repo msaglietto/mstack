@@ -43,12 +43,12 @@ When it cannot decide something alone, it does **not** stall and does **not** me
 6. **Open PR.** Rebase on the latest default branch first. The body leads with the problem and includes `## Verification` and `## Crosscheck` sections. No AI or model attribution.
 7. **Watch.** Use the harness PR watch if there is one, otherwise `pr-wait`. Fix real CI failures and bot findings, and verify each fix before pushing it. Rebase when the PR is behind.
 8. **Merge gate** (`/deliver` only). See below.
-9. **Report.** First clean up the worktrees and temp folders the run log lists as made by this run. Then: PR link, merge commit or "ready" verdict, proof, crosscheck result, every decision made without asking, the open questions first, and leftover worktrees the run did not remove.
+9. **Report.** First clean up the worktrees and temp folders the run log lists as made by this run. Then: PR link, merge commit or "ready" verdict, proof, crosscheck result, every decision made without asking, the open questions first, and leftover worktrees the run did not remove. The report is written into the run log under a `Report` heading, with one line `Result: merged <sha> | ready <reason> | draft <reason> | blocked <item> | park <question>`, before `Current step: reported`.
 
 ### Unattended rules
 
 - **Waiting on the PR:**
-  - **In T3 Code:** link the PR, call `watch_pull_request`, then end the turn. T3 wakes the agent on each PR event. Do not run `pr-wait`, sleep loops or Monitor. Call `unwatch_pull_request` before the final report or before asking a question.
+  - **In T3 Code:** link the PR, call `watch_pull_request` with `until: "merged"` (so the thread stays working through bots and the merge gate), then end the turn. T3 wakes the agent on each PR event. Do not run `pr-wait`, sleep loops or Monitor. Call `unwatch_pull_request` before the final report or before asking a question.
   - **Elsewhere:** run `pr-wait`, under Monitor in Claude Code or as one long command, and do not end the turn while checks or bots are pending. Nobody will wake the agent again.
 - **If something cannot be proven:** open the PR as a draft, write `Unverified: <what and why>` at the top of the body, never merge, and report.
 - **If a crosscheck finding is still disputed after 2 replies:** do not merge. Record both sides in the PR and report.
@@ -56,7 +56,7 @@ When it cannot decide something alone, it does **not** stall and does **not** me
   - crosscheck: 3 rounds, or 5 for security, auth, data loss or concurrency
   - CI: retry a flaky check at most 2 times
   - watching: 2 hours, then stop at "ready" and report
-- **Asking:** use the harness question tool (`AskUserQuestion` in Claude Code, `request_user_input` in Codex), never a plain message. If no answer comes, take the safe path above.
+- **Asking:** use the harness question tool (`AskUserQuestion` in Claude Code, `request_user_input` in Codex), never a plain message. If no answer comes, take the safe path above. Under a `deliver-prd` brief, never ask: take the safe path and put the question at the top of the report.
 
 ## verify-changes
 
@@ -157,7 +157,7 @@ Ready-mode verdicts:
 
 ## Run log
 
-`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` starts with one `Current step: <n or reported>` line, updated in place, never a new heading. Below it, the task, success check, plan, decisions, evidence links and the crosscheck ledger are each one heading, appended to. It lets a run resume after context compaction or a restart. It is the source for the final report. A Worktrees heading holds the intake `git worktree list` and every worktree and temp folder the run creates. Before the report, the run removes only what that heading lists as its own, and lists other new worktrees as leftovers. The independent checker saves its evidence in `verify/cycle-<n>/` inside the run folder.
+`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` starts with one `Current step: <n or reported>` line, updated in place, never a new heading. Below it, the task, branch, success check, plan, decisions, evidence links, the crosscheck ledger and the report are each one heading, appended to. It lets a run resume after context compaction or a restart. It is the source for the final report. A Worktrees heading holds the intake `git worktree list` and every worktree and temp folder the run creates. Before the report, the run removes only what that heading lists as its own, and lists other new worktrees as leftovers. The independent checker saves its evidence in `verify/cycle-<n>/` inside the run folder.
 
 ## Repo layout (this slice)
 
