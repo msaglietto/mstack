@@ -7,7 +7,8 @@ You get reviewers on other models to read a diff. You check each finding against
 
 ## Reviewers
 
-The target panel is 3 reviewers. Each is one strong model from a different provider, at high reasoning effort.
+The target panel is 3 reviewers. Each is one model from a different provider. The models and options come from `reviewers.md` in this skill's folder.
+Use only the models listed there. Do not substitute a stronger model.
 - One is the author's own provider (for example Anthropic, when the author is Claude). Run it as a fresh reviewer that has no context from the author's session.
 - The other two are other providers.
 

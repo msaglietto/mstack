@@ -98,7 +98,7 @@ One fresh agent checks that your proof is real.
 **After it returns:** run `git worktree list` and look for its temp folders. If it left a worktree or temp folder of its own behind, remove it and note this in the evidence. Do not remove harness-made worktrees.
 
 **Pick the checker in this order:**
-1. T3 `delegate_task`, sent to another provider.
+1. T3 `delegate_task`, sent to another provider. Use the model and options from `../crosscheck/reviewers.md` (the installed `crosscheck` skill's folder). Use only the models listed there. Do not substitute a stronger model.
 2. The user's `delegate-*` CLIs: the `delegate-grok`, `delegate-opencode`, and `delegate-jcode` skills.
 3. A fresh subagent on the same model.
 

@@ -70,7 +70,7 @@ Works in any project:
    If the caller already holds a "before" result from the base, reuse it. Otherwise get it without disturbing the current checkout: create a temporary worktree at the merge base (`git worktree add <tmp> <merge-base>`), run there (copy in the new test file if the test is part of the change), save the output, then remove the worktree (`git worktree remove <tmp>`).
 3. **After.** Rerun the same command with the same data and environment. For performance work, measure the metric again.
 4. **Verdict:** exactly one of `VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`. For "adds or fixes behaviour", `VERIFIED` means before failed and after passed. For "keeps behaviour", it means before and after give the same result (and the metric meets the threshold, for performance work). `INCONCLUSIVE`, or a check run in the wrong place (a unit test for a UI change), blocks "done". Green mocked tests do not prove the user flow works.
-5. **Independent check.** One fresh agent, on another model when available, gets the diff, the task, the success check and the evidence, but not the author's reasoning. Its only job is to ask whether the proof is real: rerun it, and try to break the **behaviour**. Code quality is not its job, because crosscheck covers that. Only findings it shows by running code count. At most 2 cycles. It saves its evidence in `verify/cycle-<n>/` inside the run folder and removes its own worktrees and temp folders. The caller checks that nothing was left behind.
+5. **Independent check.** One fresh agent, on another model when available (pinned in `skills/crosscheck/reviewers.md`), gets the diff, the task, the success check and the evidence, but not the author's reasoning. Its only job is to ask whether the proof is real: rerun it, and try to break the **behaviour**. Code quality is not its job, because crosscheck covers that. Only findings it shows by running code count. At most 2 cycles. It saves its evidence in `verify/cycle-<n>/` inside the run folder and removes its own worktrees and temp folders. The caller checks that nothing was left behind.
 6. **Lowered-bar scan of the diff.** Flag new `@ts-ignore`, `eslint-disable`, `.skip`/`.only`, removed assertions, lowered thresholds, and stubbed or `TODO` code, and in a project verify skill a removed feature or entry point or a weakened Proof line. A tightened bar passes silently. A lowered bar is reported. A scan that cannot run counts as a failure, not a pass.
 7. **Evidence** goes in the run folder (see Run log): commands, before and after output, screenshots. The PR's `## Verification` section summarizes it: success check, command, before and after, verdict, who checked it, and what stayed unverified.
 
@@ -78,7 +78,7 @@ If the project has verify skills, use each one whose app the diff touches to sta
 
 ## crosscheck
 
-- **Reviewers:** a panel of 3: one strong model from each of 3 providers, at high reasoning effort. One is the author's own provider, run as a fresh reviewer with no context from the author's session. The other two are other providers. Reach the other providers in this order:
+- **Reviewers:** a panel of 3: one model from each of 3 providers, at high reasoning effort. The models are pinned in `skills/crosscheck/reviewers.md`. One is the author's own provider, run as a fresh reviewer with no context from the author's session. The other two are other providers. Reach the other providers in this order:
   1. T3 `delegate_task`
   2. my `delegate-*` CLIs (Grok, OpenCode, Jcode)
 
@@ -187,6 +187,7 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 - Harness: just for me, no per-harness adapters. `link.sh` covers Claude Code and `~/.agents/skills`. (confirmed)
 - `pr-wait` is written from scratch, using tstack's interface as the model. It has `green` and `any-change` only. (built)
 - PR template keeps reviewer model names in the Verification and Crosscheck fields (decided by the owner).
+- Reviewer models are pinned in `skills/crosscheck/reviewers.md` (Codex `gpt-6.2-sol` high, Gemini `gemini-4-neon` high). Agents never pick a stronger model on their own: a run picked `gpt-6.2-astra` and used up the OpenAI quota. (decided by the owner)
 
 ## Filled in during build
 

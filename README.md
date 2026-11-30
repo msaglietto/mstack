@@ -1,4 +1,4 @@
-# mstack
+# mstack -  My Stack
 
 mstack is my own set of skills and tools for working with AI coding agents.
 
