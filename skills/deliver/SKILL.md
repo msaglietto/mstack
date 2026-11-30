@@ -80,7 +80,7 @@ Each step ends with a condition. Do not move on until it is true.
 <this skill's directory>/scripts/pr-wait <pr|url> [--repo owner/name] [--until green|any-change] [--interval 20]
 ```
 
-- In Claude Code, run it under Monitor with timeout 3600000 ms. Start it again after each push, after exit code 1, and after a resume.
+- In Claude Code, run it under Monitor with timeout 1800000 ms (Monitor's maximum; 600000 ms in a `claude -p` run). Start it again after each timeout, after each push, after exit code 1, and after a resume.
 - In other harnesses, run it as one long command.
 - Exit code `0`: the condition is met, or the PR is merged. Exit code `1`: something needs action. Exit code `2`: bad input, or another watcher is already running for this PR.
 - Each stdout line is one event. Act on events that need action: a failed check, a new comment, behind base. Stay silent on the others.
