@@ -9,6 +9,9 @@ It has only things I wrote. Third-party skills are installed separately. It only
 - `deliver`: you give a task. The agent plans, builds, verifies, crosschecks, opens a PR, watches CI, and then merges or stops when the PR is ready.
   - `/deliver <task>` goes all the way to merged.
   - `/deliver ready <task>` does the same work but never merges.
+- `deliver-prd`: you give one or more PRDs. The agent plans them into tasks with you once, then runs each task through `deliver`, unattended.
+  - `/deliver-prd <prd files...>` plans, then runs.
+  - `/deliver-prd resume [run]` continues a stopped run.
 - `verify-changes`: proves that a change works. It writes a success check and gives one verdict: `VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`. For new or fixed behaviour, the check fails before the change and passes after it. For refactors and other changes that keep behaviour, the check gives the same result before and after.
 - `create-verify-skill`: writes a `verify-<app>` skill into a project, one per runnable app. It says how to start, check, drive and stop the app, and keeps a map of its features and entry points. `verify-changes` uses it, and adds what each run learns. Run `/create-verify-skill` again to refresh it.
 - `crosscheck`: reviewers on other models check a diff, in a limited number of rounds.
@@ -50,6 +53,9 @@ skills/
     PR-TEMPLATE.md
     scripts/pr-wait
     scripts/tests/
+  deliver-prd/
+    SKILL.md
+    templates/
   verify-changes/SKILL.md
   create-verify-skill/
     SKILL.md
@@ -60,11 +66,13 @@ scripts/
   check-frontmatter
   tests/
 docs/design/deliver.md
+docs/design/deliver-prd.md
 docs/design/create-verify-skill.md
 README.md
 ```
 
 The design of `deliver` is in [docs/design/deliver.md](docs/design/deliver.md).
+The design of `deliver-prd` is in [docs/design/deliver-prd.md](docs/design/deliver-prd.md).
 The design of `create-verify-skill` is in [docs/design/create-verify-skill.md](docs/design/create-verify-skill.md).
 
 ## Credits

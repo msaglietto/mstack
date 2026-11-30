@@ -1,6 +1,6 @@
 # Design: deliver-prd
 
-Status: design, not built. Where this document and the skills differ, the skills win.
+Status: built, untested. Where this document and the skills differ, the skills win.
 
 ## Goal
 

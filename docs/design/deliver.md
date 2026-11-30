@@ -14,10 +14,12 @@ When it cannot decide something alone, it does **not** stall and does **not** me
 
 | Piece | Kind | Invoked by | Job |
 |---|---|---|---|
-| `deliver` | skill | me (`/deliver`) | Runs the whole flow below. |
+| `deliver` | skill | me (`/deliver`), or `deliver-prd` for a task I approved at its checkpoint | Runs the whole flow below. |
 | `verify-changes` | skill | model, or me | Proves that a change does what it claims. |
 | `crosscheck` | skill | model, or me | Gets reviewers on other models to check a diff, in limited rounds. |
 | `pr-wait` | script (in `deliver/scripts/`) | `deliver` | Waits for PR events (checks, comments, merge state) and prints one line per event. |
+
+`deliver-prd` runs `deliver` over the tasks of one or more PRDs. See [deliver-prd.md](deliver-prd.md).
 
 `create-verify-skill` writes a per-project `verify-<app>` skill (start, ready check, drive, evidence, stop, limits, feature map). `verify-changes` uses it when it exists and falls back to generic steps when it doesn't. See [create-verify-skill.md](create-verify-skill.md).
 

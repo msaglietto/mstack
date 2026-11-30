@@ -34,12 +34,16 @@ Below it, each of these is one heading. Append to the heading, do not add a new 
 
 Update it after each step. On resume (after a restart or after context compaction), read the log first, then continue at the current step. Do not start over.
 
+**Resume in a new session.** A brief from `deliver-prd` may say to resume an existing run, because the first session died. Read the log at the brief's slug. Check the branch and the PR state (open, merged, closed, checks). Continue from `Current step`, and fix the log first if it disagrees with the branch or the PR. Do not restart intake or rewrite the success check.
+
 ## Flow
 
 Each step ends with a condition. Do not move on until it is true.
 
 1. **Intake.** Restate the goal and what is out of scope. Write the **success check** before any code. It is a claim that can be shown false. It names the condition, how it is checked, the threshold, and where it is checked (unit, CLI, running app, browser). Never weaken it later. Record the output of `git worktree list` under Worktrees in the log, so you can clean up at the end.
    Done when the success check and the worktree list are in the log.
+
+   **Started by `deliver-prd`.** If the task comes from a `deliver-prd` brief, the brief gives the success check and the run-log slug. Use the success check as is: do not rewrite or weaken it. Use the brief's slug for the log. The brief's Mode line sets the mode.
 2. **Plan.** Small task: a few lines in the log. Big task: a short plan with ordered steps. Give edits to subagents when your harness has them.
    Done when the plan is in the log.
 3. **Build.** Make the smallest change that meets the success check. Work on a branch, never the default branch. Commit in steps. Get the "before" result first:
