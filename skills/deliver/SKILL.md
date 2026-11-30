@@ -31,7 +31,7 @@ Below it, each of these is one heading. Append to the heading, do not add a new 
 - Decisions: every decision you made without asking, with the reason
 - Evidence: links to evidence
 - Crosscheck ledger
-- Worktrees: the `git worktree list` output from intake, then every worktree and temp folder this run creates, added when you create it
+- Worktrees: the `git worktree list` output from intake, then every worktree and temp folder this run creates, added when you create it. This includes the worktree of each delegated checker or reviewer, added when it starts
 - Report: the final report and the `Result:` line (see Report)
 
 Update it after each step. On resume (after a restart or after context compaction), read the log first, then continue at the current step. Do not start over.
@@ -68,7 +68,7 @@ Each step ends with a condition. Do not move on until it is true.
    Done when the merge gate passes, the watch limit is reached, the run is blocked, or only item 3 cannot pass for a reason waiting does not change (see Merge gate).
 8. **Merge gate.** `/deliver` only. Check every item below on the latest commit. If all pass, merge. In ready mode, do not merge: pick the verdict instead.
    Done when the PR is merged, or the verdict is chosen.
-9. **Report.** First clean up. Remove only the worktrees and temp folders that the log's Worktrees heading lists as made by this run. Never remove your current checkout, a worktree that was there at intake, or a worktree you don't recognize. Then compare `git worktree list` with the intake list. Name every other new worktree, such as a T3 delegate worktree, under Leftovers in the report. Then use the report shape below.
+9. **Report.** First clean up. Remove every worktree and temp folder that the log's Worktrees heading lists as made by this run, including delegate worktrees. Run the cleanup after the delegates have finished. Never remove your current checkout, an intake worktree, or one you don't recognize. Then compare `git worktree list` with the intake list. Name every other new worktree under Leftovers in the report. Then use the report shape below.
 
 ## Unattended rules
 

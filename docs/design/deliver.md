@@ -43,7 +43,7 @@ When it cannot decide something alone, it does **not** stall and does **not** me
 6. **Open PR.** Rebase on the latest default branch first. The body leads with the problem and includes `## Verification` and `## Crosscheck` sections. No AI or model attribution.
 7. **Watch.** Use the harness PR watch if there is one, otherwise `pr-wait`. Fix real CI failures and bot findings, and verify each fix before pushing it. Rebase when the PR is behind.
 8. **Merge gate** (`/deliver` only). See below.
-9. **Report.** First clean up the worktrees and temp folders the run log lists as made by this run. Then: PR link, merge commit or "ready" verdict, proof, crosscheck result, every decision made without asking, the open questions first, and leftover worktrees the run did not remove. The report is written into the run log under a `Report` heading, with one line `Result: merged <sha> | ready <reason> | draft <reason> | blocked <item> | park <question>`, before `Current step: reported`.
+9. **Report.** First clean up every worktree and temp folder the run log lists as made by this run, including delegate worktrees, after the delegates have finished. Never remove the current checkout, an intake worktree or one the run does not recognize. Then: PR link, merge commit or "ready" verdict, proof, crosscheck result, every decision made without asking, the open questions first, and leftover worktrees the run did not remove. The report is written into the run log under a `Report` heading, with one line `Result: merged <sha> | ready <reason> | draft <reason> | blocked <item> | park <question>`, before `Current step: reported`.
 
 ### Unattended rules
 
@@ -70,7 +70,7 @@ Works in any project:
    If the caller already holds a "before" result from the base, reuse it. Otherwise get it without disturbing the current checkout: create a temporary worktree at the merge base (`git worktree add <tmp> <merge-base>`), run there (copy in the new test file if the test is part of the change), save the output, then remove the worktree (`git worktree remove <tmp>`).
 3. **After.** Rerun the same command with the same data and environment. For performance work, measure the metric again.
 4. **Verdict:** exactly one of `VERIFIED`, `NOT VERIFIED` or `INCONCLUSIVE`. For "adds or fixes behaviour", `VERIFIED` means before failed and after passed. For "keeps behaviour", it means before and after give the same result (and the metric meets the threshold, for performance work). `INCONCLUSIVE`, or a check run in the wrong place (a unit test for a UI change), blocks "done". Green mocked tests do not prove the user flow works.
-5. **Independent check.** One fresh agent, on another model when available (pinned in `skills/crosscheck/reviewers.md`), gets the diff, the task, the success check and the evidence, but not the author's reasoning. Its only job is to ask whether the proof is real: rerun it, and try to break the **behaviour**. Code quality is not its job, because crosscheck covers that. Only findings it shows by running code count. At most 2 cycles. It saves its evidence in `verify/cycle-<n>/` inside the run folder and removes its own worktrees and temp folders. The caller checks that nothing was left behind.
+5. **Independent check.** One fresh agent, on another model when available (pinned in `skills/crosscheck/reviewers.md`), gets the diff, the task, the success check and the evidence, but not the author's reasoning. Its only job is to ask whether the proof is real: rerun it, and try to break the **behaviour**. Code quality is not its job, because crosscheck covers that. Only findings it shows by running code count. At most 2 cycles. It saves its evidence in `verify/cycle-<n>/` inside the run folder and removes its own worktrees and temp folders. It runs in its own T3 worktree (`isolation: "worktree"`), because it runs and may change code. The caller records that worktree path, and removes the worktree and its branch once the result is saved.
 6. **Lowered-bar scan of the diff.** Flag new `@ts-ignore`, `eslint-disable`, `.skip`/`.only`, removed assertions, lowered thresholds, and stubbed or `TODO` code, and in a project verify skill a removed feature or entry point or a weakened Proof line. A tightened bar passes silently. A lowered bar is reported. A scan that cannot run counts as a failure, not a pass.
 7. **Evidence** goes in the run folder (see Run log): commands, before and after output, screenshots. The PR's `## Verification` section summarizes it: success check, command, before and after, verdict, who checked it, and what stayed unverified.
 
@@ -82,7 +82,7 @@ If the project has verify skills, use each one whose app the diff touches to sta
   1. T3 `delegate_task`
   2. my `delegate-*` CLIs (Grok, OpenCode, Jcode)
 
-  The own-provider reviewer is a native fresh subagent. This is the normal way, not only a fallback. If fewer than 3 providers are reachable, run with what is reachable and record the missing providers. Never swap one provider for another silently. The PR records which reviewers ran and the author's model.
+  The own-provider reviewer is a native fresh subagent. This is the normal way, not only a fallback. If fewer than 3 providers are reachable, run with what is reachable and record the missing providers. Never swap one provider for another silently. The PR records which reviewers ran and the author's model. T3 reviewers start with `isolation: "shared"`: they are read-only and read the diff in the author's checkout. The author does not edit, commit or switch branches while a round's reviewers run, and fixes after all of them have returned.
 - **Brief (read-only):** repo, base SHA, the exact `git diff <base>` command, intent, out of scope, success check and check results. Reviewers must not edit, commit, push, comment, or start subagents.
 - **Severity:**
   - `blocker`: the intended case is wrong.
@@ -157,7 +157,7 @@ Ready-mode verdicts:
 
 ## Run log
 
-`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` starts with one `Current step: <n or reported>` line, updated in place, never a new heading. Below it, the task, branch, success check, plan, decisions, evidence links, the crosscheck ledger and the report are each one heading, appended to. It lets a run resume after context compaction or a restart. It is the source for the final report. A Worktrees heading holds the intake `git worktree list` and every worktree and temp folder the run creates. Before the report, the run removes only what that heading lists as its own, and lists other new worktrees as leftovers. The independent checker saves its evidence in `verify/cycle-<n>/` inside the run folder.
+`~/.local/state/mstack/runs/<repo>/<slug>/` lives outside the target repo, so nothing can be committed by accident. `log.md` starts with one `Current step: <n or reported>` line, updated in place, never a new heading. Below it, the task, branch, success check, plan, decisions, evidence links, the crosscheck ledger and the report are each one heading, appended to. It lets a run resume after context compaction or a restart. It is the source for the final report. A Worktrees heading holds the intake `git worktree list` and every worktree and temp folder the run creates, including the worktree of each delegated checker or reviewer, added when it starts. Before the report, the run removes what that heading lists as its own, and lists other new worktrees as leftovers. The independent checker saves its evidence in `verify/cycle-<n>/` inside the run folder.
 
 ## Repo layout (this slice)
 
@@ -213,6 +213,10 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 - A CI check skipped because it needs a red-on-base check is treated like that check, backed by a local run on the base and the branch.
 - Runs left worktrees and temp folders behind, and the checker wrote evidence to a separate run folder. The run log now has a Worktrees heading, the report step removes only what the run recorded making, and checker evidence goes in `verify/cycle-<n>/`.
 - Review of these fixes (Gemini 4 Neon) found that the gate failed open. Now: if required checks can't be read, every check counts as required; a required check that is red on the base stops the run as blocked; a flaky check can't use the base-red exception.
+
+## Learned from the deliver-prd test run
+
+- Every reviewer and checker got its own T3 worktree and none were removed: one repo reached 64. Reviewers now run in the author's checkout (`isolation: "shared"`) and the author does not touch it during a round. The checker keeps its own worktree, and the caller removes it once the result is saved. The reviewer model was also left to the agent, and a run picked an expensive one; models are now pinned in `skills/crosscheck/reviewers.md`.
 
 ## Open questions
 
