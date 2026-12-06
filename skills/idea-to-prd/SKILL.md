@@ -24,7 +24,7 @@ The user is here for the whole session. Decisions are theirs. Facts about the re
 
 ## Notes file
 
-`~/.local/state/mstack/ideas/<repo>/<slug>/notes.md`, outside the repo. `<repo>` is the repo's folder name. `<slug>` is a short name for the idea, in lowercase with dashes. Build it from `templates/notes.md` in this skill's folder. Update it after every step and every grill round, so a compaction or a new session loses nothing. Keep one `Current step:` line near the top and update it in place.
+`~/.local/state/mstack/ideas/<repo>/<slug>/notes.md`, outside the repo. `<repo>` is the repo's folder name. `<slug>` is a short name for the idea, in lowercase with dashes. If that folder exists, pick another slug; only `resume` reuses one. Build it from `templates/notes.md` in this skill's folder. Update it after every step and every grill round, so a compaction or a new session loses nothing. Keep one `Current step:` line near the top and update it in place.
 
 ## Flow
 
@@ -63,12 +63,13 @@ Each step ends with a condition. Do not move on until it is true.
 5. **Split.** One PRD, unless parts can ship and be useful on their own. Then one PRD per part, with the order between them and the scope of each, in the notes. Never split into tasks: `deliver-prd` does that. If one PRD has more than about 15 requirements, propose a split.
    Done when the user agreed to the PRD list, or there is one PRD.
 
-6. **Write.** One file per PRD at `docs/prd/<name>.md`, from `templates/prd.md`. `<name>` is a short name for that PRD, in lowercase with dashes. It is not the notes slug, since one idea can give several PRDs. Before creating each file, write its path and id in the notes. A file the notes already list belongs to this session: on resume, check it and finish it, don't make a second one. Any other existing file: pick another name, unless the user gave that file as the idea to revise. A revised PRD that is already approved keeps its ids. One that is not gets an `Id:` line and prefixed ids now, if it lacks them. Fill every `{{fill: ...}}` slot. A section with nothing to say gets "none". Check with `grep -n '{{fill:' docs/prd/<name>.md` and fix every hit. Write the status as `draft`. See The PRD.
+6. **Write.** One file per PRD at `docs/prd/<name>.md`, from `templates/prd.md`. `<name>` is a short name for that PRD, in lowercase with dashes. It is not the notes slug, since one idea can give several PRDs. Before creating each file, write its path and id in the notes. A file the notes already list belongs to this session: on resume, check it and finish it, don't make a second one. Any other existing file: pick another name, unless the user gave that file as the idea to revise. A revised PRD that is already approved, committed, or built from by `deliver-prd` keeps its ids, whatever its status line says. One that is not gets an `Id:` line and prefixed ids now, if it lacks them. Fill every `{{fill: ...}}` slot. A section with nothing to say gets "none". Check with `grep -n '{{fill:' docs/prd/<name>.md` and fix every hit. Write the status as `draft`. See The PRD.
    Done when every PRD file exists with no `{{fill:` left.
 
 7. **Approve.** Show each PRD: its path, its summary, its requirements with their `Check:` and `Decided:` lines, Defaults taken, Out of scope, and Open questions. Ask for approval with the question tool.
    Put every change the user asks for into the file now, since `deliver-prd` never edits a PRD. If a change opens a decision, go back to step 3 for that branch and the ones that hang off it, until none is open. Then check the `Check:` and `Decided:` lines again, show the changed parts, and ask again. Set the status line to `approved <date>` only after a yes to the PRD as it now stands.
-   A changed decision goes into every PRD it shapes. Set each other PRD it changes back to `draft`, and get its approval again.
+   Write each change into the notes' Restate and requirements too.
+   A changed decision goes into every PRD it shapes. Set each other PRD it changes back to `draft`, and get its approval again. Never edit a PRD the notes mark `handed off`: `deliver-prd` already planned from it. If a change touches one, say so and let the user choose: drop the change, or put it in a new PRD that builds after the handed-off one.
    A PRD with a hard-to-undo open question stays `draft`. On resume, grill that question before asking for approval.
    Done when each PRD is approved, or the user chose to keep it `draft`.
 
@@ -78,7 +79,7 @@ Each step ends with a condition. Do not move on until it is true.
    /deliver-prd docs/prd/<a>.md docs/prd/<b>.md
    ```
 
-   Put in only approved PRDs whose earlier PRDs in the build order are approved too, and that were not handed off before. `deliver-prd` does not read the status line, so a `draft` PRD in the command would be planned and built, and a PRD handed off twice would be planned twice. Name each PRD left out and why. If none is ready, give no command. Mark each PRD in the command as `handed off <date>` in the notes.
+   Put in only approved PRDs whose earlier PRDs in the build order are approved too, and that were not handed off before. `deliver-prd` does not read the status line, so a `draft` PRD in the command would be planned and built, and a PRD handed off twice would be planned twice. Name each PRD left out and why. If none is ready, give no command. Mark each PRD in the command as `handed off <date>` in the notes. If an earlier PRD in the build order was handed off in an earlier command, say to run this command only after that run's PRs have merged.
    If the PRDs are not committed, say so. `deliver-prd` reads them from the checkout it runs in.
    Set `Current step: done` in the notes only when every PRD is approved. Otherwise leave it at `7 approve`, so `resume` picks up the draft PRDs.
 
@@ -114,7 +115,7 @@ Sort each decision:
 - **Hard to undo:** data model or migration, a public API or file format, a new paid service or dependency, auth, security, deleting data. The grill does not end while one is open. `deliver-prd` parks any task that meets one.
 - **Easy to undo:** naming, a local structure, an internal default, a UI detail. If the user has no view, take your recommendation and list it under Defaults taken.
 
-If the rounds stop converging (the same branch reopens, or after several rounds you still can't guess the answers), stop asking. Say what seems to be missing underneath, and let the user choose: step back to the problem or the brainstorm, or end here. Ending keeps the notes at `3 grill` for `resume` and writes no PRD.
+If the rounds stop converging (the same branch reopens, or after several rounds you still can't guess the answers), stop asking. Say what seems to be missing underneath, and let the user choose: step back to the problem or the brainstorm, or end here. Ending keeps the notes at `3 grill` for `resume` and writes no PRD. If the grill was reopened from step 4 or 7, ending keeps the notes at that step, the PRDs stay `draft`, and the open decision is in the notes.
 
 ## The PRD
 
@@ -134,4 +135,4 @@ The reader is `deliver-prd` and its task sessions, not a product review. A task 
 - No hard-to-undo question is open in an approved PRD, and every settled decision sits in a `Decided:` line under the requirements it shapes.
 - The user has the `/deliver-prd` command with only the ready PRDs, or knows why there is none.
 - The notes file says `Current step: done`, or `7 approve` while a PRD is still `draft`.
-- Or the user ended a grill that did not converge: no PRD, and the notes at `3 grill`.
+- Or the user ended a grill that did not converge: the notes at the step it ran from, and no PRD approved past the open decision.
