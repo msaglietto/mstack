@@ -47,7 +47,7 @@ Date: {{fill: YYYY-MM-DD}}
 
 ## Open questions
 
-{{fill: easy-to-undo questions only, each with its default, or "none". A hard-to-undo question here keeps the status draft.}}
+{{fill: easy-to-undo questions only, each with its default, or "none". Each default also sits in a Decided: line under the requirements it shapes. A hard-to-undo question here keeps the status draft.}}
 
 ## Related
 

@@ -56,19 +56,20 @@ Each step ends with a condition. Do not move on until it is true.
    - Not doing
    - Hard decisions, one line each
 
-   Ask for an explicit yes. "Sounds good", "whatever you think" or "sure" are not a yes: ask what they would change, or offer two concrete choices. Fold in corrections and restate.
+   Ask for an explicit yes. "Sounds good", "whatever you think" or "sure" are not a yes: ask what they would change, or offer two concrete choices. Fold in corrections and restate. If a correction opens a decision, go back to step 3 for that branch and the ones that hang off it, until none is open, then restate again.
    Write the confirmed restate in the notes, with the requirements you agreed and their checks, so the PRD can be written from the notes alone.
    Done when the user said yes.
 
 5. **Split.** One PRD, unless parts can ship and be useful on their own. Then one PRD per part, with the order between them and the scope of each, in the notes. Never split into tasks: `deliver-prd` does that. If one PRD has more than about 15 requirements, propose a split.
    Done when the user agreed to the PRD list, or there is one PRD.
 
-6. **Write.** One file per PRD at `docs/prd/<name>.md`, from `templates/prd.md`. `<name>` is a short name for that PRD, in lowercase with dashes. It is not the notes slug, since one idea can give several PRDs. If the file exists, pick another name, unless the user gave that file as the idea to revise. A revised PRD keeps its ids. Fill every `{{fill: ...}}` slot. A section with nothing to say gets "none". Check with `grep -n '{{fill:' docs/prd/<name>.md` and fix every hit. Write the status as `draft`. See The PRD.
+6. **Write.** One file per PRD at `docs/prd/<name>.md`, from `templates/prd.md`. `<name>` is a short name for that PRD, in lowercase with dashes. It is not the notes slug, since one idea can give several PRDs. Before creating each file, write its path and id in the notes. A file the notes already list belongs to this session: on resume, check it and finish it, don't make a second one. Any other existing file: pick another name, unless the user gave that file as the idea to revise. A revised PRD that is already approved keeps its ids. One that is not gets an `Id:` line and prefixed ids now, if it lacks them. Fill every `{{fill: ...}}` slot. A section with nothing to say gets "none". Check with `grep -n '{{fill:' docs/prd/<name>.md` and fix every hit. Write the status as `draft`. See The PRD.
    Done when every PRD file exists with no `{{fill:` left.
 
 7. **Approve.** Show each PRD: its path, its summary, its requirements with their `Check:` and `Decided:` lines, Defaults taken, Out of scope, and Open questions. Ask for approval with the question tool.
-   Put every change the user asks for into the file now, since `deliver-prd` never edits a PRD. If a change opens a new decision, run a grill round on that branch first. Then check the `Check:` and `Decided:` lines again, show the changed parts, and ask again. Set the status line to `approved <date>` only after a yes to the PRD as it now stands.
-   A PRD with a hard-to-undo open question stays `draft`.
+   Put every change the user asks for into the file now, since `deliver-prd` never edits a PRD. If a change opens a decision, go back to step 3 for that branch and the ones that hang off it, until none is open. Then check the `Check:` and `Decided:` lines again, show the changed parts, and ask again. Set the status line to `approved <date>` only after a yes to the PRD as it now stands.
+   A changed decision goes into every PRD it shapes. Set each other PRD it changes back to `draft`, and get its approval again.
+   A PRD with a hard-to-undo open question stays `draft`. On resume, grill that question before asking for approval.
    Done when each PRD is approved, or the user chose to keep it `draft`.
 
 8. **Hand off.** Give the exact command, with the PRDs in build order:
@@ -77,7 +78,7 @@ Each step ends with a condition. Do not move on until it is true.
    /deliver-prd docs/prd/<a>.md docs/prd/<b>.md
    ```
 
-   Put in only approved PRDs whose earlier PRDs in the build order are approved too. `deliver-prd` does not read the status line, so a `draft` PRD in the command would be planned and built. Name each PRD left out and why. If none is ready, give no command.
+   Put in only approved PRDs whose earlier PRDs in the build order are approved too, and that were not handed off before. `deliver-prd` does not read the status line, so a `draft` PRD in the command would be planned and built, and a PRD handed off twice would be planned twice. Name each PRD left out and why. If none is ready, give no command. Mark each PRD in the command as `handed off <date>` in the notes.
    If the PRDs are not committed, say so. `deliver-prd` reads them from the checkout it runs in.
    Set `Current step: done` in the notes only when every PRD is approved. Otherwise leave it at `7 approve`, so `resume` picks up the draft PRDs.
 
@@ -121,7 +122,7 @@ The reader is `deliver-prd` and its task sessions, not a product review. A task 
 
 - Each PRD has a short id: 2 to 4 capital letters from its name, unique among the PRDs in `docs/prd/`. Write it on the `Id:` line.
 - **Requirements** have ids `<PRD id>-R1`, `<PRD id>-R2`, ... in one sequence across the PRD, so ids stay unique when `deliver-prd` takes several PRDs. Each is one behaviour someone can observe, written as a claim that can be false. Each has a `Check:` line in the form `deliver` uses for a success check: what is checked, how, the threshold that counts as a pass, and where (a test at a named seam, a command and its output, a UI path and what it shows). "Fast", "clean" and "easy" are not requirements until they have a number or a test.
-- Under each requirement, one `Decided:` line per settled decision it rests on, easy or hard to undo, including defaults taken. It states the outcome, for example `Decided: exports are stored as files in object storage, not in the database`. `deliver-prd` gives a task session only the excerpt for its requirements. Without the line, the session would park on a hard question already settled, or quietly decide an easy one the other way.
+- Under each requirement, one `Decided:` line per settled decision it rests on, easy or hard to undo, including defaults taken and the default of each open question (marked `default`). It states the outcome, for example `Decided: exports are stored as files in object storage, not in the database`. `deliver-prd` gives a task session only the excerpt for its requirements. Without the line, the session would park on a hard question already settled, or quietly decide an easy one the other way.
 - Never renumber or reuse an id once the PRD has been approved. A requirement dropped after that stays, marked `dropped: <reason>`. Before the first approval, delete a dropped requirement.
 - **Decisions** give each settled decision, its reason, and `hard to undo` where it is. Each one also sits in a `Decided:` line under every requirement it shapes.
 - **Out of scope** gives each item with a reason. It is often the most useful part.
@@ -133,3 +134,4 @@ The reader is `deliver-prd` and its task sessions, not a product review. A task 
 - No hard-to-undo question is open in an approved PRD, and every settled decision sits in a `Decided:` line under the requirements it shapes.
 - The user has the `/deliver-prd` command with only the ready PRDs, or knows why there is none.
 - The notes file says `Current step: done`, or `7 approve` while a PRD is still `draft`.
+- Or the user ended a grill that did not converge: no PRD, and the notes at `3 grill`.

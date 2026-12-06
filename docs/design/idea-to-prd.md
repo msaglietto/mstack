@@ -37,8 +37,8 @@ Each step ends with a condition.
 4. **Restate.** A short block: outcome, users, success, first version, not doing, the hard decisions. I confirm with an explicit yes.
 5. **Split.** One PRD, or several when parts can ship and be useful on their own. `deliver-prd` splits PRDs into tasks itself, so this never splits into tasks.
 6. **Write.** One file per PRD at `docs/prd/<name>.md`, from the template. The name is per PRD, not the notes slug. An existing file is never overwritten, unless I gave it as the PRD to revise.
-7. **Approve.** Show each PRD, with its `Decided:` lines, defaults taken, out of scope and open questions, and ask for approval. Changes go in now, since `deliver-prd` never edits a PRD. A change that opens a decision gets a grill round first, and I see the changed PRD again. Only a yes to the PRD as it stands sets `approved <date>`.
-8. **Hand off.** Print the exact `/deliver-prd docs/prd/<a>.md docs/prd/<b>.md` command, in order, with only approved PRDs whose earlier PRDs are approved too. `deliver-prd` does not read the status line, so a draft in the command would be built. Do not start it: `deliver-prd` is user-invoked, and I choose when to walk away. Do not commit unless I ask. The notes stay at the approve step while a PRD is draft.
+7. **Approve.** Show each PRD, with its `Decided:` lines, defaults taken, out of scope and open questions, and ask for approval. Changes go in now, since `deliver-prd` never edits a PRD. A change that opens a decision goes back to the grill until no branch is open, and I see the changed PRD again. A changed decision goes into every PRD it shapes, and an approved PRD it changes goes back to draft. Only a yes to the PRD as it stands sets `approved <date>`.
+8. **Hand off.** Print the exact `/deliver-prd docs/prd/<a>.md docs/prd/<b>.md` command, in order, with only approved PRDs whose earlier PRDs are approved too, and none handed off before. `deliver-prd` does not read the status line, so a draft in the command would be built. Do not start it: `deliver-prd` is user-invoked, and I choose when to walk away. Do not commit unless I ask. The notes stay at the approve step while a PRD is draft.
 
 ## Grill
 
@@ -87,11 +87,11 @@ Shaped for `deliver-prd`, not for a product review. Lean: a short PRD with check
 - **Open questions:** easy-to-undo only. With any hard-to-undo question open, the PRD stays `draft`.
 - **Related:** other PRDs and the order to build them, and the code areas it touches, by name.
 
-A task session in `deliver-prd` reads only the excerpt for its requirements. So every requirement must make sense without the conversation, and the `Decided:` lines carry the settled hard decisions with it. Without them, a task session would meet a decision the Decisions section already settled, and park.
+A task session in `deliver-prd` reads only the excerpt for its requirements. So every requirement must make sense without the conversation, and the `Decided:` lines carry every settled decision with it, easy or hard, and the defaults of open questions.
 
 ## Notes file
 
-`~/.local/state/mstack/ideas/<repo>/<slug>/notes.md`, outside the repo, like `deliver-prd`'s progress folder. It holds the current step, the problem line, the options and the pick, the settled and open decisions, and the PRD paths. Updated after each step and each grill round. `/idea-to-prd resume [<slug>]` continues from it.
+`~/.local/state/mstack/ideas/<repo>/<slug>/notes.md`, outside the repo, like `deliver-prd`'s progress folder. It holds the current step, the problem line, the options and the pick, the settled and open decisions with their reasons, the confirmed restate with the agreed requirements, and each PRD's path, id, scope, status and hand-off date. A PRD's path and id are written before its file, so a resume never makes a second copy. Updated after each step and each grill round. `/idea-to-prd resume [<slug>]` continues from it.
 
 ## Not doing
 

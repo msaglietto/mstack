@@ -30,4 +30,4 @@ Started: {{fill: YYYY-MM-DD}}
 
 ## PRDs
 
-{{fill: one line per PRD in build order: path, id, the requirements and scope it holds, and its status, or "none yet"}}
+{{fill: one line per PRD in build order: path and id (written before the file is created), the requirements and scope it holds, its status, and "handed off <date>" once it was in a /deliver-prd command, or "none yet"}}
