@@ -22,8 +22,12 @@ Started: {{fill: YYYY-MM-DD}}
 
 ## Decisions
 
-{{fill: one line per decision: settled or open, hard or easy to undo, the answer and the round it was settled in}}
+{{fill: one line per decision: settled or open, hard or easy to undo, the answer, the reason, "default taken" when the user had no view, and the round it was settled in}}
+
+## Restate
+
+{{fill: the confirmed restate (outcome, users, success with its threshold, first version, not doing with reasons, later, risks) and the agreed requirements with their checks, or "not yet"}}
 
 ## PRDs
 
-{{fill: the PRD paths and their status, or "none yet"}}
+{{fill: one line per PRD in build order: path, id, the requirements and scope it holds, and its status, or "none yet"}}

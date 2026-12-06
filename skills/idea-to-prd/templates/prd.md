@@ -22,7 +22,7 @@ Date: {{fill: YYYY-MM-DD}}
 
 - **<PRD id>-R1.** <one behaviour someone can observe, written as a claim that can be false>
   Check: <what is checked, how, the threshold that counts as a pass, and where>
-  Decided: <the outcome of each hard-to-undo decision this requirement rests on; leave the line out if there is none>
+  Decided: <the outcome of one settled decision this requirement rests on, easy or hard to undo; one line per decision; leave it out if there is none>
 }}
 
 ## Decisions
@@ -31,7 +31,7 @@ Date: {{fill: YYYY-MM-DD}}
 
 ## Defaults taken
 
-{{fill: easy-to-undo points where the recommendation was taken without a view from the user, or "none"}}
+{{fill: easy-to-undo points where the recommendation was taken without a view from the user, or "none". Each also sits in a Decided: line under the requirements it shapes.}}
 
 ## Out of scope
 

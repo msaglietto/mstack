@@ -36,9 +36,9 @@ Each step ends with a condition.
 3. **Grill.** Questions in rounds until every decision is settled. See Grill.
 4. **Restate.** A short block: outcome, users, success, first version, not doing, the hard decisions. I confirm with an explicit yes.
 5. **Split.** One PRD, or several when parts can ship and be useful on their own. `deliver-prd` splits PRDs into tasks itself, so this never splits into tasks.
-6. **Write.** One file per PRD at `docs/prd/<slug>.md`, from the template.
-7. **Approve.** Show each PRD and ask for approval. Changes go in now, since `deliver-prd` never edits a PRD. On approval, the status line becomes `approved <date>`.
-8. **Hand off.** Print the exact `/deliver-prd docs/prd/<a>.md docs/prd/<b>.md` command, in order. Do not start it: `deliver-prd` is user-invoked, and I choose when to walk away. Do not commit unless I ask.
+6. **Write.** One file per PRD at `docs/prd/<name>.md`, from the template. The name is per PRD, not the notes slug. An existing file is never overwritten, unless I gave it as the PRD to revise.
+7. **Approve.** Show each PRD, with its `Decided:` lines, defaults taken, out of scope and open questions, and ask for approval. Changes go in now, since `deliver-prd` never edits a PRD. A change that opens a decision gets a grill round first, and I see the changed PRD again. Only a yes to the PRD as it stands sets `approved <date>`.
+8. **Hand off.** Print the exact `/deliver-prd docs/prd/<a>.md docs/prd/<b>.md` command, in order, with only approved PRDs whose earlier PRDs are approved too. `deliver-prd` does not read the status line, so a draft in the command would be built. Do not start it: `deliver-prd` is user-invoked, and I choose when to walk away. Do not commit unless I ask. The notes stay at the approve step while a PRD is draft.
 
 ## Grill
 
@@ -61,9 +61,11 @@ Two kinds of decision:
 - **Hard to undo** (the same list as `deliver-prd`: data model or migration, a public API or file format, a new paid service or dependency, auth, security, deleting data). The grill does not end while one is open. An open one would park a task in `deliver-prd`.
 - **Easy to undo.** If I don't care, the agent takes its recommendation and the PRD lists it under Defaults taken.
 
+Every settled decision, easy or hard, also goes in a `Decided:` line under each requirement it shapes. A task gets only its requirements' excerpt. Without the line it would park on a settled hard decision, or quietly decide an easy one the other way.
+
 The agent pushes back. A weak option, a scope that grows, or a requirement that cannot be checked gets said plainly.
 
-The grill ends when no branch is left open and the agent could write down my answers to its next few questions before asking.
+The grill ends when no branch is left open and the agent could write down my answers to its next few questions before asking. If it stops converging, the agent says what seems missing, and I choose to step back or end. Ending writes no PRD.
 
 Decisions go in the PRD, in its Decisions section, with the reason. No ADRs: `deliver-prd` and its tasks write ADRs for the decisions they make.
 
@@ -76,7 +78,7 @@ Shaped for `deliver-prd`, not for a product review. Lean: a short PRD with check
 - **Problem:** who, what they do today, what hurts.
 - **Success:** how we will know it worked after it ships.
 - **Id:** 2 to 4 capital letters, unique among the PRDs in `docs/prd/`.
-- **Requirements:** `<PRD id>-R1`, `<PRD id>-R2`, ... The prefix keeps ids unique when `deliver-prd` takes several PRDs, since its task table lists requirement ids without the PRD. Each is one observable behaviour and a `Check:` line in `deliver`'s form: what is checked, how, the threshold, and where. A requirement that rests on a hard-to-undo decision has a `Decided:` line with the outcome. Ids are stable: never renumber, never reuse.
+- **Requirements:** `<PRD id>-R1`, `<PRD id>-R2`, ... The prefix keeps ids unique when `deliver-prd` takes several PRDs, since its task table lists requirement ids without the PRD. Each is one observable behaviour and a `Check:` line in `deliver`'s form: what is checked, how, the threshold, and where. Under each requirement, one `Decided:` line per settled decision it rests on. Ids are stable once approved: never renumber, never reuse. Before the first approval, a dropped requirement is deleted.
 - **Decisions:** what was settled, why, and whether it is hard to undo.
 - **Defaults taken:** easy-to-undo points where the agent's recommendation was taken.
 - **Out of scope:** each with a reason.
