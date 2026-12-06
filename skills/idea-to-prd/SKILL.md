@@ -15,7 +15,7 @@ The user is here for the whole session. Decisions are theirs. Facts about the re
 - Never start `/deliver-prd`. The user starts it.
 - Never commit, unless the user asks.
 - Be honest, not agreeable. Say plainly when an option is weak, when the scope grows past what the user said they wanted, or when a requirement can't be checked.
-- Approval and other choices with 2 to 4 options: use the question tool the harness provides, with the recommended option first. Without a question tool, ask in plain text. The brainstorm pick and the grill rounds are always plain text, since they hold more options or questions than the tool takes.
+- Every choice the user makes goes through the question tool the harness provides (`AskUserQuestion` in Claude Code): the brainstorm, every grill round, the restate, the split and approval. Never write options as a list or table for the user to answer by letter. See Asking.
 
 ## Modes
 
@@ -34,15 +34,18 @@ Each step ends with a condition. Do not move on until it is true.
    Then decide if the idea is concrete: it names a feature, the user it is for, and the reason. If it is, say that you skip the brainstorm and why, and go to step 3. The user can ask for options anyway.
    Done when the notes file exists with the problem line and the repo facts that matter.
 
-2. **Brainstorm.** First ask only what only the user knows and you can't guess well: who it is for, what success looks like, what limits it (time, cost, tech). At most 3 questions, in one message, each with your guess.
-   Then give 6 to 9 options. Mix three angles:
+2. **Brainstorm.** Work out 6 to 9 options. Mix three angles:
    - product: what the user gets, and why they would care
    - design: the experience, the flow, what the user sees
    - engineering: what the code already makes cheap, what it makes hard, data you already have
 
    Push past the first idea with lenses. Use the ones that fit: a much simpler version, the opposite, a different user, combined with something the product already does, no limits.
    Each option has a name, one line, why it is worth doing, its riskiest assumption, and a rough size (one PR, a few PRs, many). Ground the engineering ones in the repo: name the modules involved.
-   Recommend one or two, and say why. Ask the user to pick, combine or reject. If they reject all, ask what was missing and give a new set.
+   Then ask, in one question-tool call:
+   - The direction, `multiSelect`, so options can be combined: the 4 strongest options, your recommendation first. Each description holds the one line, why it is worth doing, its riskiest assumption and its size. Before the call, say in one line which options you dropped and why, so the user can ask for one by typing it.
+   - Up to 3 questions only the user can answer and you can't guess well: who it is for, what success looks like, what limits it (time, cost, tech). Your guess is the recommended option.
+
+   If they reject all, ask what was missing and give a new set.
    Done when the user picked a direction and it is in the notes.
 
 3. **Grill.** Question the user in rounds until every decision is settled. See Grill.
@@ -56,7 +59,7 @@ Each step ends with a condition. Do not move on until it is true.
    - Not doing
    - Hard decisions, one line each
 
-   Ask for an explicit yes. "Sounds good", "whatever you think" or "sure" are not a yes: ask what they would change, or offer two concrete choices. Fold in corrections and restate. If a correction opens a decision, go back to step 3 for that branch and the ones that hang off it, until none is open, then restate again.
+   Send the restate as a message, then ask for an explicit yes with the question tool: yes as written, yes with changes, or step back. "Sounds good", "whatever you think" or "sure" typed as an answer are not a yes: ask what they would change, or offer two concrete choices. Fold in corrections and restate. If a correction opens a decision, go back to step 3 for that branch and the ones that hang off it, until none is open, then restate again.
    Write the confirmed restate in the notes, with the requirements you agreed and their checks, so the PRD can be written from the notes alone.
    Done when the user said yes.
 
@@ -87,12 +90,10 @@ Each step ends with a condition. Do not move on until it is true.
 
 The decisions form a tree. Each decision opens the ones that depend on it. The frontier is every open decision whose prerequisites are all settled.
 
-Ask the whole frontier in one round. Number each question and give your recommended answer, worded so "yes" takes it:
-
-```
-**Q1. <title>.** <question, with the choices when there are some>
-→ Recommended: <answer and the reason in one line>
-```
+Ask the whole frontier in one round, with the question tool. A call holds at most 4 questions, so a bigger round is several calls, one after another. Each question:
+- has 2 to 4 options, your recommended answer first, its label ending in `(Recommended)`
+- gives each option's cost or reason in its description
+- says `hard to undo` in the question text when it is
 
 Wait for the answers. Write them in the notes. Then work out the new frontier and ask the next round. A question that depends on another question still open in the same round goes in a later round.
 
@@ -116,6 +117,12 @@ Sort each decision:
 - **Easy to undo:** naming, a local structure, an internal default, a UI detail. If the user has no view, take your recommendation and list it under Defaults taken.
 
 If the rounds stop converging (the same branch reopens, or after several rounds you still can't guess the answers), stop asking. Say what seems to be missing underneath, and let the user choose: step back to the problem or the brainstorm, or end here. Ending keeps the notes at `3 grill` for `resume` and writes no PRD. If the grill was reopened from step 4 or 7, ending keeps the notes at that step, the PRDs stay `draft`, and the open decision is in the notes.
+
+## Asking
+
+- The question tool takes at most 4 questions per call and 2 to 4 options per question. The user can always type their own answer.
+- Context that doesn't fit in a question or its option descriptions (the restate, a PRD summary, a repo fact a question depends on) goes in a short message just before the call. In T3 Code, mid-turn, send it with `send_to_user`.
+- Without a question tool (for example Codex outside Plan mode), ask in plain text instead: number each question, and give your recommended answer worded so "yes" takes it.
 
 ## The PRD
 

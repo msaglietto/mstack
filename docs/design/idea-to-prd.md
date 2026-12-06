@@ -1,6 +1,6 @@
 # Design: idea-to-prd
 
-Status: built, untested. Where this document and the skill differ, the skill wins.
+Status: built. First real run: one idea through brainstorm, 4 grill rounds, restate and 2 approved PRDs; it led to the question-tool rule. Not yet built by `deliver-prd`. Where this document and the skill differ, the skill wins.
 
 ## Goal
 
@@ -32,7 +32,7 @@ It calls no other skill at runtime. The ideas from other projects are folded in 
 Each step ends with a condition.
 
 1. **Intake.** Read the idea and the repo: README, docs, existing PRDs in `docs/prd/`, ADRs, glossary, and the code areas the idea touches. Facts from the repo are the agent's job; subagents look them up. Write the problem in one line: who has it, what they are trying to do, and why now. Decide if the idea is already concrete (a named feature, a known user, a reason). If so, skip step 2 and say so.
-2. **Brainstorm** (skippable). Ask only what only I know, at most 3 questions: who it is for, what success looks like, what limits it. Then give 6 to 9 options from three angles: product (value to the user), design (the experience), engineering (what the code already makes cheap or hard). Use lenses to push past the obvious: much simpler, the opposite, a different user, combined with something that exists. Each option has a name, one line, why it is worth it, its riskiest assumption, and a rough size. Recommend one or two. I pick, combine or reject.
+2. **Brainstorm** (skippable). Work out 6 to 9 options from three angles: product (value to the user), design (the experience), engineering (what the code already makes cheap or hard). Use lenses to push past the obvious: much simpler, the opposite, a different user, combined with something that exists. Each option has a name, one line, why it is worth it, its riskiest assumption, and a rough size. The 4 strongest go in one multi-select question, the recommended one first, with up to 3 questions only I can answer (who it is for, what success looks like, what limits it) in the same call. The ones left out are named in one line. I pick, combine or reject.
 3. **Grill.** Questions in rounds until every decision is settled. See Grill.
 4. **Restate.** A short block: outcome, users, success, first version, not doing, the hard decisions. I confirm with an explicit yes.
 5. **Split.** One PRD, or several when parts can ship and be useful on their own. `deliver-prd` splits PRDs into tasks itself, so this never splits into tasks.
@@ -42,7 +42,7 @@ Each step ends with a condition.
 
 ## Grill
 
-The decisions form a tree: each one opens the ones that hang off it. A round asks every question whose prerequisites are settled, numbered, each with a recommended answer, worded so "yes" takes the recommendation. A question that depends on another open question in the same round waits for the next round.
+The decisions form a tree: each one opens the ones that hang off it. A round asks every question whose prerequisites are settled, through the question tool, at most 4 per call, each with the recommended answer first. Without a question tool, the round is plain text, numbered, worded so "yes" takes the recommendation. The first real run used plain text for the brainstorm, and I had to ask for the question tool; every choice goes through it now. A question that depends on another open question in the same round waits for the next round.
 
 The tree has to visit these branches, where they apply:
 
