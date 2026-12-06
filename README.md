@@ -6,6 +6,9 @@ It has only things I wrote. Third-party skills are installed separately. It only
 
 ## Skills
 
+- `idea-to-prd`: you give a rough feature idea. The agent brainstorms options with you, questions you in rounds until every decision is settled, and writes PRDs in `docs/prd/` that `deliver-prd` can build.
+  - `/idea-to-prd <idea>` runs the whole session and ends with the `/deliver-prd` command to run.
+  - `/idea-to-prd resume [slug]` continues a stopped session.
 - `deliver`: you give a task. The agent plans, builds, verifies, crosschecks, opens a PR, watches CI, and then merges or stops when the PR is ready.
   - `/deliver <task>` goes all the way to merged.
   - `/deliver ready <task>` does the same work but never merges.
@@ -48,6 +51,9 @@ python3 -m unittest discover -s skills/deliver/scripts/tests
 
 ```
 skills/
+  idea-to-prd/
+    SKILL.md
+    templates/
   deliver/
     SKILL.md
     PR-TEMPLATE.md
@@ -68,12 +74,14 @@ scripts/
 docs/design/deliver.md
 docs/design/deliver-prd.md
 docs/design/create-verify-skill.md
+docs/design/idea-to-prd.md
 README.md
 ```
 
 The design of `deliver` is in [docs/design/deliver.md](docs/design/deliver.md).
 The design of `deliver-prd` is in [docs/design/deliver-prd.md](docs/design/deliver-prd.md).
 The design of `create-verify-skill` is in [docs/design/create-verify-skill.md](docs/design/create-verify-skill.md).
+The design of `idea-to-prd` is in [docs/design/idea-to-prd.md](docs/design/idea-to-prd.md).
 
 ## Credits
 
@@ -82,6 +90,7 @@ Some ideas come from these projects:
 - tstack by Theo Browne
 - mattpocock/skills by Matt Pocock
 - addyosmani/agent-skills by Addy Osmani
+- phuryn/pm-skills by Paweł Huryn
 - the Cursor plugins repo: pstack by Lauren Tan ("poteto") and cursor-team-kit
 
 No text was copied from them.
