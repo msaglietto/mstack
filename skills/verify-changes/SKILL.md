@@ -85,7 +85,7 @@ One fresh agent checks that your proof is real.
 - the evidence
 - the paths of the project verify skills in use, if any. Tell it to start and drive the app with them, not with probes of its own.
 - a folder for its own evidence: `verify/cycle-<n>/` inside the evidence folder from step 7. Tell it never to make a new run folder.
-- the cleanup rule, written into its prompt: before it returns, remove every worktree and temp folder it made, except its own harness-made checkout.
+- the cleanup rule, written into its prompt: before it returns, remove every worktree and temp folder it made, except its own harness-made checkout. The caller removes that one.
 
 **Do not give it:** your reasoning, your plan, or your opinion of the result.
 
@@ -95,10 +95,10 @@ One fresh agent checks that your proof is real.
 
 **Cycles:** at most 2. Each cycle is one check, then your fixes. If a finding is still open after cycle 2, the verdict is `NOT VERIFIED`.
 
-**After it returns:** run `git worktree list` and look for its temp folders. If it left a worktree or temp folder of its own behind, remove it and note this in the evidence. Do not remove harness-made worktrees.
+**After it returns:** save its result first. Then run `git worktree list` and look for its temp folders. Remove its worktree: `git worktree remove --force <path>`, then `git branch -d <its branch>` (safe delete; if it refuses, leave the branch and note it). Also remove any worktree or temp folder it made itself. Note what you removed in the evidence. Never remove a worktree you did not record as the checker's.
 
 **Pick the checker in this order:**
-1. T3 `delegate_task`, sent to another provider. Use the model and options from `../crosscheck/reviewers.md` (the installed `crosscheck` skill's folder). Use only the models listed there. Do not substitute a stronger model.
+1. T3 `delegate_task`, sent to another provider. Use the model and options from `../crosscheck/reviewers.md` (the installed `crosscheck` skill's folder). Use only the models listed there. Do not substitute a stronger model. Start it with `isolation: "worktree"`, because it runs and may change code. Record the worktree path T3 reports for it (from `task_status` or `t3_thread_read` of the child: `worktreePath`).
 2. The user's `delegate-*` CLIs: the `delegate-grok`, `delegate-opencode`, and `delegate-jcode` skills.
 3. A fresh subagent on the same model.
 

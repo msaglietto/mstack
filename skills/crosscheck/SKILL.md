@@ -16,6 +16,10 @@ Reach the other providers in this order:
 1. T3 `delegate_task`.
 2. The user's `delegate-*` CLIs: the `delegate-grok`, `delegate-opencode`, and `delegate-jcode` skills.
 
+Start T3 reviewers with `isolation: "shared"`. They are read-only and read the diff in your checkout, so they need no checkout of their own.
+
+Do not change the checkout (no edits, commits or branch switches) while a round's reviewers are running. Make fixes after every reviewer of the round has returned.
+
 Get the own-provider reviewer with a native fresh subagent. This is the normal way, not only a fallback.
 
 If fewer than 3 providers are reachable, run with the ones you can reach. Record which providers were missing. Do not put one provider in place of another without saying so.
