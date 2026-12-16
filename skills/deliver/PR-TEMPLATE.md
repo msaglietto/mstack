@@ -30,6 +30,7 @@ Then the body:
 - Checked by: <checker and model, or "same-model subagent">
 - Lowered bars: <list, or "none">
 - Not verified: <what stayed unproven, or "nothing">
+- Screenshots: <PR link or file with the before/after table, or "no UI change">
 - Project skill: <verify skills used, comma-separated, or "no project verify skill">
 
 ## Crosscheck

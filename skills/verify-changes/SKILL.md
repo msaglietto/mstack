@@ -11,7 +11,9 @@ Proof means a command that shows the change did what it claims. If the change ad
    - **adds or fixes behaviour**: something new works, or something broken is repaired.
    - **keeps behaviour**: refactor, rename, performance work, dependency bump, cleanup.
 
-   Done when the claim and the type are written down.
+   Also state whether it is a **UI change**: the diff changes anything a user sees on a web or mobile screen. A project verify skill says which paths count as UI (and may have a script that decides it); without one, any change to UI code, styles or assets counts. A UI change needs before and after screenshots of every touched screen (steps 2 and 3).
+
+   Done when the claim, the type and the UI answer are written down.
 2. **Before.** If the caller already holds a "before" result from the base, reuse it. Otherwise get it without disturbing the current checkout:
    1. Create a temporary worktree at the merge base: `git worktree add <tmp> <merge-base>`.
    2. Run the command there. If the new test file is part of the change, copy it in first.
@@ -22,9 +24,11 @@ Proof means a command that shows the change did what it claims. If the change ad
    - Adds or fixes behaviour: pick one command that fails on the base. Where the repo has tests, the failing test should be committed before the fix. If there is no good place for a test, say so in the report.
    - Keeps behaviour: pick a command that shows the behaviour. Use tests that cover the touched code, a CLI run, a request, or a screenshot. For performance work, also measure the metric and state the threshold.
 
-   Done when you hold a "before" result: a failing one, or for "keeps behaviour" a recorded one.
-3. **After.** Run the same command again on the branch, with the same data and the same environment. For performance work, measure the metric again.
-   Done when you hold an "after" result.
+   For a UI change, also take a screenshot of every touched screen on the base, in the worktree before you remove it, with fixed data, viewport and steps. Pair each with a check that can fail; a screenshot alone is not proof.
+
+   Done when you hold a "before" result: a failing one, or for "keeps behaviour" a recorded one, plus the before screenshots for a UI change.
+3. **After.** Run the same command again on the branch, with the same data and the same environment. For performance work, measure the metric again. For a UI change, take the same screenshots again, with the same names.
+   Done when you hold an "after" result, plus the after screenshots for a UI change.
 4. **Verdict.** Pick exactly one.
 
    Adds or fixes behaviour:
@@ -37,7 +41,7 @@ Proof means a command that shows the change did what it claims. If the change ad
    - `NOT VERIFIED`: the results differ, or the metric misses the threshold.
    - `INCONCLUSIVE`: no command exercises the touched code.
 
-   A check run in the wrong place is `INCONCLUSIVE`. A unit test for a UI change is the wrong place. Green mocked tests do not prove a user flow. `INCONCLUSIVE` blocks "done".
+   A UI change without before and after screenshots of every touched screen is `INCONCLUSIVE`, whatever else passed. A check run in the wrong place is `INCONCLUSIVE`. A unit test for a UI change is the wrong place. Green mocked tests do not prove a user flow. `INCONCLUSIVE` blocks "done".
 5. **Independent check.** See below. Skip it only when the caller says it already ran.
 6. **Lowered-bar scan.** Read the whole diff and look for each of these:
    - new `@ts-ignore` or `eslint-disable`
@@ -52,6 +56,8 @@ Proof means a command that shows the change did what it claims. If the change ad
 7. **Evidence.** Save commands, before and after output, and screenshots.
    - Called from `deliver`: in its run folder.
    - Otherwise: in `~/.local/state/mstack/runs/<repo>/<slug>/`.
+
+   For a UI change, the before and after screenshots go in `screenshots/before/` and `screenshots/after/` inside this folder, with the same file name on both sides. Attach them to the PR as the project verify skill says.
 
    Then write the `## Verification` section.
    Done when the files exist and the section is written.
@@ -118,6 +124,7 @@ Record which one ran, and say so if it was the same model.
 - Checked by: <checker and model, or "same-model subagent">
 - Lowered bars: <list, or "none">
 - Not verified: <what stayed unproven, or "nothing">
+- Screenshots: <PR link or file with the before/after table, or "no UI change">
 - Project skill: <verify skills used, comma-separated, or "no project verify skill">
 ```
 
