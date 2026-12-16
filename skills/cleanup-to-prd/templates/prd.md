@@ -26,16 +26,16 @@ Source: cleanup-to-prd run {{fill: notes slug}}, base commit {{fill: short sha}}
 {{fill: one block per requirement, in this form. A task session sees only its own blocks, so each one stands alone. Copy the "Before building:" line word for word into every block:
 
 - **<Id>-R1.** <one change someone can observe, naming exact paths and symbols, written as a claim that can be false>
-  Evidence: <the pinned command or the reading that found it, and what it showed at the base commit>
-  Before building: rerun the Evidence command first. If the paths and symbols it names are no longer as described (line numbers may move), build nothing for this task and end with `Result: park <Id>-R<n>: evidence is stale (<what changed>); drop or rescope it?`. Never widen scope to make up for it.
+  Evidence: <the pinned command or the reading that found it, and what it showed at the base commit; with a Needs: line, what it shows once those requirements are in place>
+  Before building: once the requirements on the Needs: line are in place, rerun the Evidence command, or redo the reading it names. If the user's answer in this brief rescoped this requirement, compare against that. If the paths and symbols are no longer as described (line numbers may move), build nothing for this task and end with `Result: park <Id>-R<n>: evidence is stale (<what changed>); drop or rescope it?`. Never widen scope to make up for it.
   Keep: <what this change must leave alone, with the reason, or "none">
   Needs: <the requirement ids that must be built first; leave it out if there are none>
-  Check: <the change happened: command and threshold>; <behaviour stayed: named command that exercises the touched code, same pass or fail for every remaining test, the removed tests named, where>
+  Check: <the change happened, with a threshold: everything expected to differ before and after, such as the evidence-tool diff or the mutation comparison>; <behaviour stayed: named command that exercises the touched code, same pass or fail for every remaining test, the removed tests named, where>. For a change the user accepted as a behaviour change: <a test that fails before and passes after>.
   Decided: <the outcome of one settled decision this requirement rests on, including defaults marked "default"; one line per decision; leave it out if there is none>
 
 A requirement that removes, merges or rewrites tests also has:
   Covered by: <for each affected test: the behaviour it covered and the test that still covers it, or "only removed code">
-and, unless every affected test is "only removed code", its Check adds the exact mutation command on the modules that remain (no mutant killed before survives after), or branch coverage on them not lower, and names the tool's output folders as not committed.}}
+and, unless every affected test is "only removed code", its Check adds the exact mutation command on the modules that remain (no mutant killed before survives after), or the recorded coverage command (no branch covered before is uncovered after), and names the tool's output folders as not committed.}}
 
 ## Decisions
 
