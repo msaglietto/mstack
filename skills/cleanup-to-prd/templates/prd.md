@@ -23,17 +23,19 @@ Source: cleanup-to-prd run {{fill: notes slug}}, base commit {{fill: short sha}}
 
 ## Requirements
 
-{{fill: one block per requirement, in this form. A task session sees only its own blocks, so each one stands alone:
+{{fill: one block per requirement, in this form. A task session sees only its own blocks, so each one stands alone. Copy the "Before building:" line word for word into every block:
 
-- **<Id>-R1.** <one change someone can observe, naming exact paths, written as a claim that can be false>
-  Evidence: <the command or reading that found it, and what it showed at the base commit. The task reruns it first; if it no longer shows the same thing, the task builds nothing for this requirement and ends blocked with the rerun output.>
+- **<Id>-R1.** <one change someone can observe, naming exact paths and symbols, written as a claim that can be false>
+  Evidence: <the pinned command or the reading that found it, and what it showed at the base commit>
+  Before building: rerun the Evidence command first. If the paths and symbols it names are no longer as described (line numbers may move), build nothing for this task and end with `Result: park <Id>-R<n>: evidence is stale (<what changed>); drop or rescope it?`. Never widen scope to make up for it.
   Keep: <what this change must leave alone, with the reason, or "none">
-  Check: <the change happened: command and threshold>; <behaviour stayed: named command that exercises the touched code, same result before and after, where>
-  Decided: <the outcome of one settled decision this requirement rests on; one line per decision; leave it out if there is none>
+  Needs: <the requirement ids that must be built first; leave it out if there are none>
+  Check: <the change happened: command and threshold>; <behaviour stayed: named command that exercises the touched code, same pass or fail for every remaining test, the removed tests named, where>
+  Decided: <the outcome of one settled decision this requirement rests on, including defaults marked "default"; one line per decision; leave it out if there is none>
 
 A requirement that removes, merges or rewrites tests also has:
   Covered by: <for each affected test: the behaviour it covered and the test that still covers it, or "only removed code">
-and its Check adds the mutation score (exact command) or branch coverage on the touched modules, which must not drop.}}
+and, unless every affected test is "only removed code", its Check adds the exact mutation command on the modules that remain (no mutant killed before survives after), or branch coverage on them not lower, and names the tool's output folders as not committed.}}
 
 ## Decisions
 

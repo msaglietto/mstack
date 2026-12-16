@@ -11,7 +11,7 @@ Started: {{fill: YYYY-MM-DD}}
 
 ## Repo facts
 
-{{fill: languages, test runner, build command, CI checks, entry points, ADRs and glossary terms that matter, and the mutation tool: the exact command that ran on one module and how long it took, or why it failed}}
+{{fill: languages, test runner, build command, CI checks, entry points, ADRs and glossary terms that matter, project verify skills and the paths they count as UI, the scratch worktree path and the setup done in it, and per test candidate the exact mutation command that ran, its score and how long it took, or why it failed}}
 
 ## Tools run
 
@@ -19,7 +19,7 @@ Started: {{fill: YYYY-MM-DD}}
 
 ## Candidates
 
-{{fill: one block per candidate: id (C1, C2...), name, category, paths and lines, signal, evidence and its source, why the code exists (Chesterton's fence), hidden users checked, deletion test result, proposed fix, rating, size, hard-to-undo flags, theme}}
+{{fill: one block per candidate: id (C1, C2...), name, category, paths and lines, signal, evidence and its source, why the code exists (Chesterton's fence), hidden users checked, deletion test result, cascade (what becomes unused after it), proposed fix, rating, size, hard-to-undo flags, theme}}
 
 ## Dropped in triage
 

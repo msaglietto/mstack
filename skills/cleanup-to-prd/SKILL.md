@@ -35,7 +35,7 @@ The user is here for the whole session. Decisions are theirs. Facts about the re
 
 Each step ends with a condition. Do not move on until it is true.
 
-1. **Intake.** Read the README, `CLAUDE.md` or `AGENTS.md`, the docs, the ADRs (`docs/adr/` or what the repo uses), the glossary, the PRDs in `docs/prd/`, and `rejected.md`. Find the languages, the test runner, the build command and the CI checks. Record the base commit (`git rev-parse HEAD`).
+1. **Intake.** Read the README, `CLAUDE.md` or `AGENTS.md`, the docs, the ADRs (`docs/adr/` or what the repo uses), the glossary, the PRDs in `docs/prd/`, and `rejected.md`. Find the languages, the test runner, the build command and the CI checks. Look for project verify skills (`.claude/skills/verify-*/` or `.agents/skills/verify-*/`): they say how the app is checked and which paths count as UI. Record the base commit (`git rev-parse HEAD`).
    Pick the scope:
    - If the user named an area or focus, use it.
    - Otherwise find the hot spots: for each file, the commits that touched it in the last 200 commits (all of them if there are fewer) times its line count. Take the top of that list and the modules around it. Code that changes often is where a cleanup pays back. If no area stands out, scan the whole repo and say so.
@@ -44,7 +44,8 @@ Each step ends with a condition. Do not move on until it is true.
    Done when the notes file exists with the base commit, the scope, and the repo facts.
 
 2. **Evidence.** Collect findings in four categories. See Categories for the signals.
-   - Run the tools that fit the repo's languages (see Tools). Record each exact command, its version and a summary of its output in the notes. A tool that is missing or fails is noted and skipped.
+   - Make a scratch worktree at the base commit, outside the repo: `git worktree add <notes folder>/worktree <base commit>`. Run every tool there, never in the user's checkout, because tools write reports and caches. You may install the project's dependencies in the scratch worktree (its own `node_modules` or virtualenv), never in the user's checkout. Remove it with `git worktree remove --force` at the end of step 5.
+   - Run the tools that fit the repo's languages (see Tools), with pinned versions (`npx knip@<version>`), so a task gets the same output later. Record each exact command and a summary of its output in the notes. A tool that is missing or fails is noted and skipped.
    - Then read the code in scope. Use read-only subagents with fresh context for wide reads, one per category or per area, in parallel. Each returns candidates with evidence. Keep only their conclusions.
 
    A candidate is one change with one purpose, for example "inline the `UserServiceWrapper` pass-through into its 3 callers". It has the paths and lines, the category, the signal, the evidence, and the proposed fix.
@@ -57,6 +58,7 @@ Each step ends with a condition. Do not move on until it is true.
    - **ADRs.** Drop a candidate that goes against an ADR. Keep it only when the friction is strong, marked `contradicts ADR-NNNN` with the reason.
    - **Rejected before.** Drop a candidate that is in `rejected.md`, unless its evidence has changed. Say which ones you dropped for this reason.
    - **Worth it.** Drop a candidate whose fix costs more than it saves.
+   - **Cascade.** For a deletion, apply it in the scratch worktree and rerun the evidence tool. Anything newly unused (an export only the deleted code used, a dependency) joins the candidate, or goes on its `Keep:` line with the reason. Reset the scratch worktree after.
 
    Rate the rest:
    - `Strong`: the evidence is clear, and the fix removes code or concepts.
@@ -73,20 +75,21 @@ Each step ends with a condition. Do not move on until it is true.
    Done when every kept candidate has a rating, a size and its hard-to-undo flags, and every dropped one has its reason in the notes.
 
 4. **Pick.** Send the ranked summary as a message, strongest first, grouped by theme. For each candidate give its name, area, category, problem, fix, evidence count, rating, size, and `hard to undo` if it applies. In one line, name the candidates you dropped in triage and why, so the user can ask for one back.
-   Then ask with `multiSelect` which candidates become PRDs: at most 4 options a question, so put up to 4 questions in a call, by theme, and make more calls if needed. Each option's description gives the fix, the rating and the size.
-   For each candidate the user did not pick, ask in one more call: rejected for good (with the reason as the options: not a problem, too risky, not worth it now), or just not now. Write each rejection for good in `rejected.md`. "Not now" is not written there.
+   Then ask with `multiSelect` which candidates become PRDs, one question per theme, and as many calls as needed within the tool's limits (see Asking). Each option's description gives the fix, the rating and the size. Merge themes with one candidate into a shared question, so every question has at least 2 options.
+   For each candidate the user did not pick, ask why, in as many calls as needed: not a problem, too risky, not worth it, or not now. The first three are rejections for good: write each in `rejected.md`. "Not now" is not written there.
    Done when the picks and the rejections are in the notes and in `rejected.md`.
 
-5. **Decide.** Settle every decision the picks need, before you write anything. Ask in rounds with the question tool, the recommended option first, `hard to undo` in the question text when it is. Every hard-to-undo flag from step 3 needs an answer: `deliver-prd` parks any task that meets an open hard-to-undo question. Also ask about easy decisions where you can't guess well. Take your recommendation for the rest and list it under Defaults taken.
+5. **Decide.** First firm up each picked candidate rated `Worth exploring` or `Speculative`: read further and try it in the scratch worktree until it is `Strong`, or tell the user it did not hold and ask whether to drop it. A PRD requirement must not rest on a hunch, since `deliver-prd` can't drop it unattended.
+   Then settle every decision the picks need, before you write anything. Ask in rounds with the question tool, the recommended option first, `hard to undo` in the question text when it is. Every hard-to-undo flag from step 3 needs an answer: `deliver-prd` parks any task that meets an open hard-to-undo question. Also ask about easy decisions where you can't guess well. Take your recommendation for the rest and list it under Defaults taken.
    When a question needs a fact from the repo, find it yourself. Don't hold the round for it.
-   Done when no decision the PRDs need is open.
+   Done when every pick is `Strong` or dropped, no decision the PRDs need is open, and the scratch worktree is removed.
 
 6. **Write.** Split the picks into PRDs: one per theme that can ship and be useful on its own, at most about 15 requirements each. Order them so that a PRD that deletes something comes before one that restructures what is left. Write one file per PRD at `docs/prd/<name>.md` from `templates/prd.md`. See The PRD.
-   Before creating a file, write its path and id in the notes. Never overwrite an existing file. Pick another name.
+   Before creating a file, write its path and id in the notes. A file the notes already list belongs to this run: on resume, check it and finish it, don't make a second one. Any other existing file: pick another name.
    Fill every `{{fill: ...}}` slot. A section with nothing to say gets "none". Check with `grep -n '{{fill:' docs/prd/<name>.md` and fix every hit. Write the status as `draft`.
    Done when every PRD file exists with no `{{fill:` left.
 
-7. **Approve.** Show each PRD: its path, its summary, and its requirements with their `Evidence:`, `Keep:`, `Check:` and `Decided:` lines, then its Must not touch, Defaults taken and Out of scope. Ask for approval with the question tool. Put every change the user asks for into the file now, since `deliver-prd` never edits a PRD. If a change opens a decision, go back to step 5 for it. Set the status to `approved <date>` only after a yes to the PRD as it now stands.
+7. **Approve.** Show each PRD: its path, its summary, and its requirements with their `Evidence:`, `Keep:`, `Check:` and `Decided:` lines, then its Must not touch, Defaults taken and Out of scope. Ask for approval with the question tool. Put every change the user asks for into the file now, since `deliver-prd` never edits a PRD. If a change opens a decision, go back to step 5 for it. A changed decision goes into every PRD it shapes, and each other PRD it changes goes back to `draft` for approval again. Never edit a PRD the notes mark `handed off`: if a change touches one, let the user choose between dropping the change and putting it in a new PRD that builds after it. Set the status to `approved <date>` only after a yes to the PRD as it now stands.
    Done when each PRD is approved, or the user chose to keep it `draft`.
 
 8. **Hand off.** Give the exact command, with only approved PRDs, in build order:
@@ -95,7 +98,7 @@ Each step ends with a condition. Do not move on until it is true.
    /deliver-prd docs/prd/<a>.md docs/prd/<b>.md
    ```
 
-   Put in only PRDs not handed off before. A PRD handed off twice would be built twice. Mark each PRD in the command `handed off <date>` in the notes. Name each PRD left out and why. If the PRDs are not committed, say so: `deliver-prd` reads them from the checkout it runs in, and its task worktrees start from the remote default branch.
+   Put in only approved PRDs whose earlier PRDs in the build order are approved too, and that were not handed off before. `deliver-prd` does not read the status line, so a `draft` PRD in the command would be built, and a PRD handed off twice would be built twice. Mark each PRD in the command `handed off <date>` in the notes. Name each PRD left out and why. If none is ready, give no command. If an earlier PRD in the build order was handed off in an earlier command, say to run this one only after that run's PRs have merged. If the PRDs are not committed, say so: `deliver-prd` reads them from the checkout it runs in, and its task worktrees start from the remote default branch.
    Set `Current step: done` in the notes only when every PRD is approved. Otherwise leave it at `7 approve`.
 
 ## Categories
@@ -142,17 +145,17 @@ Run the ones that fit, without installing them. Examples:
 
 | Language | Dead code and dependencies | Duplication | Mutation |
 |---|---|---|---|
-| JS / TS | `npx knip`, `npx madge --orphans <entry>` | `npx jscpd <dir>` | `npx -p @stryker-mutator/core -p @stryker-mutator/<runner>-runner stryker run --testRunner <runner> --mutate <paths>` |
-| Python | `uvx vulture <dir>`, `uvx deptry .` | `npx jscpd <dir>` | `uvx mutmut run` |
+| JS / TS | `npx knip`, `npx madge --orphans <src dir>` (drop the real entry points from its list) | `npx jscpd <dir>` | `npx -p @stryker-mutator/core -p @stryker-mutator/<runner>-runner stryker run --testRunner <runner> --mutate <paths>` |
+| Python | `uvx vulture <dir>`, `uvx deptry .` | `npx jscpd <dir>` | `uv run --with mutmut mutmut run` (in the project's environment, so its imports resolve) |
 | Go | `go run golang.org/x/tools/cmd/deadcode@latest ./...` | `npx jscpd <dir>` | none known; use branch coverage |
 
 Check each tool's current flags with `--help` before you rely on them. Git gives the hot spots in any language: `git log -n 200 --name-only --format=` counted per file. A tool's output is a lead, not a finding. Triage it like anything else.
 
-Test requirements need a mutation run that works unattended. So in step 2, if the scope has test candidates, try the mutation tool on one small module in scope, in a temporary worktree (`git worktree add <tmp> HEAD`, removed after), so its config and output never touch the checkout. Record the exact command that worked and how long it took, or why it failed. A task can't fix a mutation setup on its own, so a tool that did not run here means coverage is the fallback (see The PRD).
+Test requirements need a mutation run that works unattended. So in step 2, if the scope has test candidates, try the mutation tool in the scratch worktree on the modules each test candidate touches. Record per candidate the exact command that worked (including dependency setup, the paths it mutates, and its output folders), its score and how long it took, or why it failed. A task can't fix a mutation setup on its own, so a tool that did not run here means coverage is the fallback (see The PRD).
 
 ## Asking
 
-- The question tool takes at most 4 questions per call and 2 to 4 options per question. The user can always type their own answer.
+- Claude Code's question tool takes at most 4 questions per call and 2 to 4 options per question. Other harnesses have other limits, and some have no `multiSelect`: use the limits of the tool you have, and without `multiSelect` ask one yes or no question per candidate. The user can always type their own answer.
 - Context that doesn't fit in a question or its option descriptions (the ranked summary, a PRD) goes in a message just before the call. In T3 Code, mid-turn, send it with `send_to_user`.
 - Without a question tool (for example Codex outside Plan mode), ask in plain text instead: number each question, and give your recommended answer worded so "yes" takes it.
 
@@ -164,23 +167,25 @@ A task session sees only its requirements, never the rest of the PRD. So everyth
 
 - **Id.** 2 to 4 capital letters, unique among the PRDs in `docs/prd/`. Requirements are `<Id>-R1`, `<Id>-R2`, ... in one sequence. Never renumber or reuse an id once the PRD is approved.
 - **One claim each.** Each requirement is one change someone can observe, written as a claim that can be false. For example: "`src/legacy/export.ts` and its test no longer exist, and nothing imports them." A requirement must change code: there is no requirement that only reports.
-- **Paths, and their evidence.** Unlike a feature PRD, a cleanup names exact paths, and line numbers where they help. Paths go stale: `deliver-prd` runs tasks one at a time, each on a newer base. So each requirement has an `Evidence:` line with the command or reading that found it and what it showed at the base commit. The task reruns it first, on its own base. If it no longer shows the same thing, the task builds nothing for that requirement and ends `blocked`, with the rerun output. It never widens scope to make up for it. Only the user decides what a stale requirement becomes.
-- **Keep lines.** Each requirement has a `Keep:` line naming what it must leave alone: public interfaces the user chose to keep, files with hidden users found in triage, and code an ADR protects. Write `Keep: none` when nothing applies.
-- **Checks keep behaviour.** Each `Check:` line is in the form `deliver` uses for a success check: what is checked, how, the threshold, and where. `deliver` hands it to `verify-changes` as a "keeps behaviour" change: same result before and after, from a command that exercises the touched code, or the verdict is `INCONCLUSIVE`. So a check has two parts:
-  - The change happened: a grep, an import graph, a tool's output, or a line count, with its threshold.
-  - Behaviour stayed: a named command gives the same result before and after, and it exercises the touched code. Pick it by the change:
+- **Paths, and their evidence.** Unlike a feature PRD, a cleanup names exact paths and symbols, and line numbers where they help. Paths go stale: `deliver-prd` runs tasks one at a time, each on a newer base. So each requirement has an `Evidence:` line: the pinned command or the reading that found it, and what it showed at the base commit. Then comes the fixed `Before building:` line from the template, written out word for word, because it is the only place a task learns the rule. It says: rerun the evidence first, compare paths and symbols (not line numbers), and if they no longer hold, build nothing for the whole task and end with `Result: park`, asking whether to drop or rescope the requirement. `park` puts the question in `deliver-prd`'s needs-your-call list, so the user's answer brings the task back. A task never widens scope to make up for stale evidence.
+- **Keep lines.** Each requirement has a `Keep:` line naming what it must leave alone: public interfaces the user chose to keep, files with hidden users found in triage, cascade items kept on purpose, and code an ADR protects. Write `Keep: none` when nothing applies.
+- **Needs lines.** A requirement that only works after another one (a restructure after the test that guards it, a deletion after its last caller goes) has a `Needs: <Id>-R<n>` line, so `deliver-prd` orders the tasks. Leave it out when nothing applies.
+- **Checks keep behaviour.** Each `Check:` line is in the form `deliver` uses for a success check: what is checked, how, the threshold, and where. `deliver` hands it to `verify-changes`, which says `INCONCLUSIVE` when no command exercises the touched code, and `NOT VERIFIED` when before and after differ. So write each check so it can reach `VERIFIED`:
+  - **The change happened:** a grep, an import graph, a tool's output, or a line count, with its threshold.
+  - **Behaviour stayed:** a named command gives the same result before and after, and it exercises the touched code. "Same result" means every test that remains has the same pass or fail, with no new failures. Name in the Check, by name, the tests the requirement removes, since they are missing after. Pick the command by the change:
     - Restructure, inline, merge duplicates, remove slop: the tests at the seam that covers the code (name it), plus typecheck where the repo has one. Add a CLI run or a request where tests are thin. The command must not consist only of tests the requirement removes.
-    - Delete dead code: no test runs dead code, so the proof is that the code was dead and nothing changed. Before: the evidence command lists the paths as unused, and the build, typecheck and full test suite pass. After: the paths are gone, the build, typecheck and suite give the same result, and the evidence command reports nothing new as unused. Add the build output size within a stated tolerance where the repo builds a bundle.
+    - Delete dead code: no test runs dead code, so name the commands that do read it, and say so in the Check: the typecheck or lint whose file set includes the deleted paths, and the pinned evidence command, whose import graph covers them. Before: the evidence command lists the paths as unused, and the build, typecheck and suite pass. After: the paths are gone, and the build, typecheck and suite give the same result. The evidence command reports nothing new as unused, apart from the cascade the requirement deletes or keeps. Add the build output size within a stated tolerance where the repo builds a bundle.
+    - UI: if a touched path counts as UI (per the project verify skill, or any UI code, styles or assets without one), the Check uses that verify skill's way of driving the app, with before and after screenshots of each touched screen. A unit test is the wrong place for a UI change.
 
-  If no test covers a behaviour a restructure touches, add a requirement before it that writes that test at the highest seam the repo has and passes on the current code. That one is an "adds behaviour" check: the test exists after and not before.
-- **Test cleanups prove coverage stays.** A requirement that removes, merges or rewrites tests has a `Covered by:` line: for each affected test, the behaviour it covered and the test that still covers it, or "only removed code". Its `Check:` adds a mutation run on the touched modules, with a score that does not drop, using the exact command that worked in step 2. If no mutation tool ran in this repo, branch coverage on the touched modules must not drop instead. Say which one in a `Decided:` line. Mutation output stays out of the commit.
-- **Decided lines.** Under each requirement, one `Decided:` line per settled decision it rests on, from step 5, including defaults taken. Without it, a task session would park on a hard question that is already settled, or quietly decide an easy one the other way.
+  If no test covers a behaviour a restructure touches, add a requirement before it that writes that test at the highest seam the repo has, and give the restructure a `Needs:` line for it. That test passes on the current code, so its check is also "keeps behaviour". The test passes on the base (copied in) and after. To show the change happened: the test file is new, and a named one-line break of the behaviour (written in the Check) makes it fail, then gets reverted.
+- **Test cleanups prove coverage stays.** A requirement that removes, merges or rewrites tests has a `Covered by:` line: for each affected test, the behaviour it covered and the test that still covers it, or "only removed code". Unless every affected test is "only removed code", its `Check:` adds a mutation run with the exact command recorded in step 2. The command is limited to the modules that remain, and no mutant killed before survives after. If no mutation tool ran, branch coverage on those modules must not drop instead. Say which one in a `Decided:` line. The Check names the tool's output folders and says they are not committed.
+- **Decided lines.** Under each requirement, one `Decided:` line per settled decision it rests on, from step 5, including defaults taken and the default of each open question, marked `default`. Without it, a task session would park on a hard question that is already settled, or quietly decide an easy one the other way.
 - **Out of scope.** Each item with a reason, including the candidates from the same theme the user did not pick.
 
 ## Done
 
 - The PRDs are in `docs/prd/`, approved or knowingly `draft`, with no `{{fill:` left.
-- Every requirement stands alone: its paths, an `Evidence:` line, a `Keep:` line, a `Check:` that proves the change and the kept behaviour, and a `Decided:` line for each decision it rests on. No hard-to-undo question is open in an approved PRD.
+- Every requirement stands alone: its paths, an `Evidence:` line with the `Before building:` rule, a `Keep:` line, a `Check:` that proves the change and the kept behaviour, and a `Decided:` line for each decision it rests on. No hard-to-undo question is open in an approved PRD.
 - The rejections for good are in `rejected.md`.
 - The user has the `/deliver-prd` command with only the ready PRDs, or knows why there is none.
 - The notes say `Current step: done`, or `7 approve` while a PRD is still `draft`.
