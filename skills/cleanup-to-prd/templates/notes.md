@@ -2,7 +2,7 @@
 
 Current step: {{fill: 1 intake | 2 evidence | 3 triage | 4 pick | 5 decide | 6 write | 7 approve | 8 hand off | done}}
 Repo: {{fill: absolute path of the repo}}
-Base commit: {{fill: full sha}}
+Base commit: {{fill: full sha of origin/<default> at intake}}
 Started: {{fill: YYYY-MM-DD}}
 
 ## Scope
@@ -19,7 +19,7 @@ Started: {{fill: YYYY-MM-DD}}
 
 ## Candidates
 
-{{fill: one block per candidate: id (C1, C2...), name, category, paths and lines, signal, evidence and its source, why the code exists (Chesterton's fence), hidden users checked, deletion test result, cascade (what becomes unused after it), proposed fix, rating, size, hard-to-undo flags, theme}}
+{{fill: one block per candidate: id (C1, C2...), name, category, paths and lines, signal, evidence and its source, why the code exists (Chesterton's fence), hidden users checked, deletion test result, cascade (what becomes unused after it), proposed fix, rating, size, hard-to-undo and changes-behaviour flags, theme}}
 
 ## Dropped in triage
 
