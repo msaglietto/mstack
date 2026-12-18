@@ -109,6 +109,7 @@ function diff(kind, beforeFile, afterFile) {
     console.log(`covered before, gone after (each must be in removed code): ${gone.length}`);
   }
   gone.forEach((k) => console.log(`  ${k}`));
+  if (lost.length || gone.length) console.log('note: identical texts are numbered #1, #2... in order; if removed code held a copy, the loss can show on another copy, so judge each listed key by its text');
   return lost.length ? 1 : 0;
 }
 

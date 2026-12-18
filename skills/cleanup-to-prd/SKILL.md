@@ -11,7 +11,7 @@ The user is here for the whole session. Decisions are theirs. Facts about the re
 
 ## Rules
 
-- Never edit code, tests or config in the user's checkout. The output is PRD files in `docs/prd/` and your notes. Experiments happen only in the scratch clone (see step 2).
+- Never edit code, tests or config in the user's checkout. The output is PRD files in `docs/prd/` and your notes. Git operations on the user's repo happen only in step 8, after the user says yes. Experiments happen only in the scratch clone (see step 2).
 - Never install anything into the repo. Run analysis tools only in ways that leave no trace: `npx`, `uvx`, `pipx run`, `go run <tool>@<version>`. Never touch a manifest or a lockfile.
 - Never start `/deliver-prd`. The user starts it.
 - Never commit, except the PRD files when the user says yes in step 8.
@@ -102,11 +102,16 @@ Each step ends with a condition. Do not move on until it is true.
    /deliver-prd docs/prd/<a>.md docs/prd/<b>.md
    ```
 
-   Put in only approved PRDs whose earlier PRDs in the build order are approved too, and that were not handed off before. `deliver-prd` does not read the status line, so a `draft` PRD in the command would be built, and a PRD handed off twice would be built twice. Mark each PRD in the command `handed off <date>` in the notes. Name each PRD left out and why. If none is ready, give no command. If an earlier PRD in the build order was handed off in an earlier command, say to run this one only after that run's PRs have merged. If the PRD files in the command are not on the remote default branch, `deliver-prd` can't build them: it reads them from the checkout it runs in, and its task worktrees start from the remote default branch. Ask with the question tool whether to commit them on a new branch and open a PR (recommended), or leave them for the user. On yes:
-   - create `docs/cleanup-<slug>` from `origin/<default>`, and commit only those PRD files, even if the checkout has other changes
-   - push it with an explicit `docs/cleanup-<slug>:refs/heads/docs/cleanup-<slug>` refspec, so the push can't land on another branch
+   Put in only approved PRDs whose earlier PRDs in the build order are approved too, and that were not handed off before. `deliver-prd` does not read the status line, so a `draft` PRD in the command would be built, and a PRD handed off twice would be built twice. Mark each PRD in the command `handed off <date>` in the notes. Name each PRD left out and why. If none is ready, give no command. If an earlier PRD in the build order was handed off in an earlier command, say to run this one only after that run's PRs have merged. If the PRD files in the command are not on the remote default branch, `deliver-prd` can't build them: it reads them from the checkout it runs in, and its task worktrees start from the remote default branch. Ask with the question tool whether to commit them on a new branch and open a PR (recommended), or leave them for the user. On yes, leave the user's checkout on its branch and do it in a temporary worktree:
+   - `git worktree add -b docs/cleanup-<slug> <notes folder>/commit origin/<default>`; if the branch name is taken, pick another
+   - copy only the PRD files in the command into it, `git add` exactly those paths, and commit
+   - `git push origin docs/cleanup-<slug>:refs/heads/docs/cleanup-<slug>`, with the explicit refspec so the push can't land on another branch
    - open a PR with the harness's PR tool or `gh pr create`, and give its link
+   - `git worktree remove <notes folder>/commit`
+   - delete each PRD file from the checkout only if `cmp` shows it is the same as the committed copy. Left untracked, it would block the pull that brings the merged PR in. Say the PRDs now live on the branch, and edits go there.
    - say the `/deliver-prd` command runs after that PR merges
+
+   If any step fails (push refused, no PR tool), stop there, undo nothing the user would lose, and give the user the commands left to run.
    Whatever the answer, then delete everything in the notes folder except `notes.md`.
    Set `Current step: done` in the notes only when every PRD is approved. Otherwise leave it at `7 approve`.
 
