@@ -11,7 +11,7 @@ Started: {{fill: YYYY-MM-DD}}
 
 ## Repo facts
 
-{{fill: languages, test runner, build command, CI checks, entry points, ADRs and glossary terms that matter, project verify skills and the paths they count as UI, the scratch clone path and the setup done in it, the coverage command and its per-file branches when it is the fallback, and per test candidate the exact mutation command that ran, its score and how long it took, or why it failed}}
+{{fill: languages, test runner, build command, CI checks, entry points, ADRs and glossary terms that matter, project verify skills and the paths they count as UI, the scratch clone path and the setup done in it, the tools folder and what is installed there (versions), the coverage command and its per-file branches when it is the fallback, and per test candidate the exact mutation command that ran, its score and how long it took, or why it failed}}
 
 ## Tools run
 

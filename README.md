@@ -48,6 +48,7 @@ Run the tests:
 ```
 python3 -m unittest discover -s scripts/tests
 python3 -m unittest discover -s skills/deliver/scripts/tests
+python3 -m unittest discover -s skills/cleanup-to-prd/scripts/tests
 ```
 
 ## Layout
@@ -60,6 +61,8 @@ skills/
   cleanup-to-prd/
     SKILL.md
     templates/
+    scripts/keys.mjs
+    scripts/tests/
   deliver/
     SKILL.md
     PR-TEMPLATE.md

@@ -27,7 +27,7 @@ Source: cleanup-to-prd run {{fill: notes slug}}, base commit {{fill: short sha}}
 
 - **<Id>-R1.** <one change someone can observe, naming exact paths and symbols, written as a claim that can be false>
   Evidence: <the pinned command or the reading that found it, and what it showed at the base commit; with a Needs: line, what it shows once those requirements are in place>
-  Before building: once the requirements on the Needs: line are in place, rerun the Evidence command, or redo the reading it names. If the user's answer in this brief rescoped this requirement, compare against that. If the paths and symbols are no longer as described (line numbers may move), build nothing for this task and end with `Result: park <Id>-R<n>: evidence is stale (<what changed>). Options: drop it, or rescope it to <revised claim> with Check: <revised check>. Recommended: <one, and why>.` Never widen scope to make up for it.
+  Before building: with the Needs: line in place, rerun the Evidence (or redo its reading) and compare paths and symbols, not line numbers, with what it says here, or with the user's rescope in this brief. If they no longer match, build nothing and end with `Result: park <Id>-R<n>: evidence is stale (<what changed>). Options: drop it, or rescope it to <revised claim> with Check: <revised check>. Recommended: <one, and why>.` Never widen scope.
   Keep: <what this change must leave alone, with the reason, or "none">
   Needs: <Id>-R<n>, built and merged in an earlier task <leave the line out if there are none>
   Check: <the change happened, with a threshold: everything expected to differ before and after, such as the evidence-tool diff or the mutation comparison>; <behaviour stayed: named command that exercises the touched code, same pass or fail for every remaining test, the removed tests named, where>. For a change the user accepted as a behaviour change: <a test that fails before and passes after>.
@@ -35,7 +35,11 @@ Source: cleanup-to-prd run {{fill: notes slug}}, base commit {{fill: short sha}}
 
 A requirement that removes, merges or rewrites tests also has:
   Covered by: <for each affected test: the behaviour it covered and the test that still covers it, or "only removed code">
-and, unless every affected test is "only removed code", its Check adds the exact mutation command on the modules that remain (mutants matched by file, mutator and original code; each one killed before is killed after; removed sites listed), or the recorded coverage command (no branch or block covered before is uncovered after), and names the tool's output folders as not committed.}}
+and, unless every affected test is "only removed code", its Check adds, in this form:
+    Mutation: install `<tools>` once with <one install line>. Before and after, from the worktree: <the recorded mutation command>, then `node <this skill's folder>/scripts/keys.mjs mutation <report> > <tools>/<before|after>.txt`. Then `node <same>/scripts/keys.mjs diff mutation <tools>/before.txt <tools>/after.txt` exits 0, and every gone mutant is in <the removed code>. Delete <output folders> and `<tools>`; never commit them.
+  or, when mutation can't run:
+    Coverage: before and after, <the recorded coverage command> into a folder outside the repo, then straight away `node <same>/scripts/keys.mjs coverage <dir>/coverage-final.json <worktree> > <before|after>.txt`. `keys.mjs diff coverage before.txt after.txt` lists only keys in <the removed code>.
+Keep checks to commands, thresholds and names. Reasons go in the PRD's Evidence and Decisions sections.}}
 
 ## Decisions
 
