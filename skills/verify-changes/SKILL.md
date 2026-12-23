@@ -104,7 +104,7 @@ One fresh agent checks that your proof is real.
 **After it returns:** save its result first. Then run `git worktree list` and look for its temp folders. Remove its worktree: `git worktree remove --force <path>`, then `git branch -d <its branch>` (safe delete; if it refuses, leave the branch and note it). Also remove any worktree or temp folder it made itself. Note what you removed in the evidence. Never remove a worktree you did not record as the checker's.
 
 **Pick the checker in this order:**
-1. T3 `delegate_task`, sent to another provider. Use the model and options from `../crosscheck/reviewers.md` (the installed `crosscheck` skill's folder). Use only the models listed there. Do not substitute a stronger model. Start it with `isolation: "worktree"`, because it runs and may change code. Record the worktree path T3 reports for it (from `task_status` or `t3_thread_read` of the child: `worktreePath`).
+1. T3 `delegate_task`, sent to another provider. Use the Google model first. Use the OpenAI model only if Google is your own provider, or if the Google model is out of quota, fails to start, or fails before it returns a result. Record the reason when you fall back. Take the model and options from `../crosscheck/reviewers.md` (the installed `crosscheck` skill's folder). Use only the models listed there. Do not substitute a stronger model. Start it with `isolation: "worktree"`, because it runs and may change code. Record the worktree path T3 reports for it (from `task_status` or `t3_thread_read` of the child: `worktreePath`).
 2. The user's `delegate-*` CLIs: the `delegate-grok`, `delegate-opencode`, and `delegate-jcode` skills.
 3. A fresh subagent on the same model.
 

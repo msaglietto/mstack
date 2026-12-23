@@ -188,6 +188,7 @@ Frontmatter is `name` and `description` only. The exception is `deliver`, which 
 - `pr-wait` is written from scratch, using tstack's interface as the model. It has `green` and `any-change` only. (built)
 - PR template keeps reviewer model names in the Verification and Crosscheck fields (decided by the owner).
 - Reviewer models are pinned in `skills/crosscheck/reviewers.md` (Codex `gpt-6.2-sol` high, Gemini `gemini-4-neon` high). Agents never pick a stronger model on their own: a run picked `gpt-6.2-astra` and used up the OpenAI quota. (decided by the owner)
+- The independent checker goes to the Google model first. OpenAI gets it only as a fallback, for example when Gemini is out of quota. In December 2026 checkers went to Sol about twice as often as to Gemini and made up 42% of Sol usage on a ChatGPT Plus plan. Crosscheck still uses both every round. (decided by the owner)
 
 ## Filled in during build
 
